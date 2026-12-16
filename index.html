@@ -4319,10 +4319,16 @@ body[data-skin="lab"]{--s-e1:#101613;--s-e2:#151c18;--s-e3:#1b2520}
 #app .hero.hx.solo{grid-template-columns:minmax(0,1fr)}
 #app .hero.hx::before{left:0;transform:none;width:70%}
 #app .hx h2{margin:0;min-height:1.12em;font-size:clamp(30px,3.7vw,44px);line-height:1.12;text-align:left}
-.wb-n{display:inline-block;margin-left:.04em;padding:0 .2em .02em;border-radius:6px;font-family:var(--f-clock);font-style:italic;
+.wb-n{display:inline-block;margin-left:.04em;padding:0 .28em .02em .16em;border-radius:6px;font-family:var(--f-clock);font-style:italic;
   font-weight:500;font-size:.9em;letter-spacing:-.035em;vertical-align:.02em;color:var(--accent);-webkit-text-fill-color:var(--accent);
   background:color-mix(in srgb,var(--accent) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 26%,transparent)}
 .wb-n:empty{display:none}
+/* build 202 (Maxim): even padding and optically centred on the heading. The
+   box is trimmed to the name's cap height and baseline, so the padding is
+   the same on every side and the pill sits on the heading's own baseline */
+@supports (text-box:trim-both cap alphabetic){
+  .wb-n{text-box:trim-both cap alphabetic;padding:.22em .32em .18em .2em;vertical-align:baseline;line-height:1;font-size:.86em;margin-left:.1em}
+}
 .wb-c{display:inline-block;width:.07em;min-width:2px;height:.86em;margin-left:.07em;vertical-align:-.06em;border-radius:1px;
   background:var(--accent);animation:wbBlink 1.05s steps(1) infinite}
 .typed .wb-c{animation:wbBlink 1.05s steps(1) 3,wbOut .5s ease 3.2s forwards}
@@ -9618,7 +9624,7 @@ function viewToday(all){
         +(mw.mins?'<b>'+esc(hm(mw.mins))+'</b><span>time for you</span>':'+ Plan time for you')+'</button></div></div>'
       +'<div class="week wk-bars glass" data-spot><div class="wk-h"><span>Last 7 days</span>'
         +'<span>'+(ts.week?'avg <b>'+esc(hm(Math.round(ts.week/7)))+'</b> a day':'nothing logged yet')+'</span></div><div class="days">'+dl.map(function(x){
-          return '<div class="d'+(x.m?' has':'')+(x.now?' now':'')+'" data-day="'+x.k+'" title="'
+          return '<div class="d'+(x.m?' has':'')+(x.now?' now':'')+'" data-day="'+x.k+'" role="img" aria-label="'
             +DL[x.w]+' · '+(x.m?hm(x.m):'nothing logged')+'">'
             +(x.m?'<b class="v">'+(x.m<60?x.m+'<small>m</small>':Math.floor(x.m/60)+'<small>h</small>'+(x.m%60?('0'+x.m%60).slice(-2):''))+'</b>':'')
             +'<span class="bt"><i style="height:'+(dmx?Math.round(x.m/dmx*100):0)+'%"></i></span><em>'+DN[x.w]+'</em></div>';
