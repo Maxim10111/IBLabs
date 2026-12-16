@@ -1,0 +1,4 @@
+# Audio lives in the artifact, not in git
+music/*.webm
+music/*.mp3
+.DS_Store
