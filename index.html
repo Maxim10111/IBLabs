@@ -4290,9 +4290,109 @@ body.dk-mini #toastHost{z-index:10000}
 /* build 198: several papers in one Plan slot */
 .pk-chosen.pk-multi{display:grid;gap:6px}
 .pk-add{margin-top:8px}
+
+/* ===== build 200 (Maxim): Today cleanup, layered tiles, living background ===== */
+/* depth: four steps. Raised (the start tile, this week's total), lifted (the
+   bars), resting (subject cards), recessed (add a study task). Each step is a
+   lighter surface and a longer, softer shadow; hover moves a tile up one. */
+body{--e1:0 1px 0 rgba(255,255,255,.025) inset,0 6px 14px -10px rgba(0,0,0,.55);
+  --e2:0 1px 0 rgba(255,255,255,.04) inset,0 14px 28px -16px rgba(0,0,0,.7);
+  --e3:0 1px 0 rgba(255,255,255,.06) inset,0 22px 46px -20px rgba(0,0,0,.82),0 0 0 1px rgba(255,255,255,.02);
+  --s-e1:var(--surface);--s-e2:var(--surface);--s-e3:var(--surface)}
+body[data-skin="lab"]{--s-e1:#101613;--s-e2:#151c18;--s-e3:#1b2520}
+#app .go-tile{display:inline-flex;flex-direction:column;align-items:center;margin-top:26px;padding:16px 22px 13px;
+  border:1px solid var(--line-2);border-radius:var(--r-3);background-color:var(--s-e3);box-shadow:var(--e3);
+  transition:transform var(--t-med) var(--ease),box-shadow var(--t-med) var(--ease)}
+#app .go-tile .go{margin-top:0}
+#app .go-tile:hover{box-shadow:var(--e3),0 26px 52px -26px color-mix(in srgb,var(--accent) 45%,transparent)}
+.go-alt{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:11px;font-size:13px}
+.go-lnk{display:inline-flex;align-items:center;border:0;background:none;padding:2px 0;font:inherit;color:var(--fg-3g);cursor:pointer;
+  text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:4px;transition:color var(--t-fast) ease}
+.go-lnk:hover,.go-lnk:focus-visible{color:var(--fg);text-decoration-color:var(--accent)}
+.go-lnk .qlk{margin-left:7px;text-decoration:none}
+.go-sep{width:3px;height:3px;border-radius:50%;background:var(--line-2)}
+.go-why{margin-top:9px}
+#app .hero h2{margin-top:6px}
+
+/* this week: two tiles */
+.wkrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;margin-top:30px}
+#app .wkrow .week{margin-top:0}
+#app .wk-fig{display:flex;align-items:center;padding:18px 24px;background-color:var(--s-e3);border-color:var(--line-2);box-shadow:var(--e3)}
+#app .wk-bars{display:flex;align-items:center;padding:14px 22px;background-color:var(--s-e2);box-shadow:var(--e2)}
+#app .wk-bars .days{height:62px}
+.week .d:not(.has) .bt i{visibility:hidden}
+.week .d:not(.has) em{opacity:.55}
+.me-l{display:block;margin-top:9px;padding:0;border:0;background:none;font:inherit;font-size:12px;color:var(--fg-3g);cursor:pointer;text-align:left;white-space:nowrap}
+.me-l b{color:var(--me);font-weight:600}
+.me-l:hover,.me-l:focus-visible{color:var(--fg)}
+#app .wkrow .week:hover{transform:translateY(-2px)}
+#app.nav-in .wkrow>.week{animation:rise .32s var(--ease) both}
+#app.nav-in .wkrow>.week:nth-child(2){animation-delay:.05s}
+body[data-skin="lab"] #app.nav-in .wkrow>.week{animation-name:labrise}
+
+/* subject cards: resting tiles that lift on hover */
+#app .launch{margin-top:14px;gap:12px}
+#app .launch .lc{background-color:var(--s-e1);box-shadow:var(--e1)}
+#app .launch .lc:hover{background-color:var(--s-e2);box-shadow:var(--e2)}
+#app .launch .lc.lc-add{background-color:transparent;box-shadow:inset 0 2px 8px -4px rgba(0,0,0,.5)}
+#app .launch .lc.lc-add:hover{box-shadow:none}
+.lc.hrs .t h3{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ring b em{white-space:nowrap}
+@media(min-width:1100px){
+  .colwrap.today-c .launch .lc.hrs .when{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .colwrap.today-c>.wkrow{order:3;margin-top:16px}
+  .colwrap.today-c>.wkrow:has(~ .tki-tc){grid-column:1}
+}
+
+/* Papers: the two counts that used to sit on Today */
+.pap-sum{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin:2px 0 14px;font-size:13px;color:var(--fg-3g)}
+.pap-sum b{font-family:var(--f-data);font-size:15px;font-weight:600;color:var(--fg);margin-right:3px}
+.ps-go{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:4px}
+.ps-go b{color:var(--crit)}
+.ps-go:hover{color:var(--fg)}
+
+@media(max-width:760px){
+  #app .go-tile{display:flex;margin-top:18px;padding:14px 14px 11px}
+  .wkrow{gap:10px;margin-top:20px}
+  #app .wk-fig{padding:14px 16px}
+  #app .wk-bars{padding:12px 12px}
+  #app .wk-bars .days{gap:5px}
+}
+@media(max-width:420px){.wkrow{grid-template-columns:1fr}#app .wk-fig .fig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}#app .wk-fig .me-l{margin-top:0}}
+
+/* background (Lab look): a slow drifting glow that brightens as today's
+   study nears the day's goal and turns calm blue on a break, plus grid lines
+   that light up near the pointer. Paused when the window is not in front,
+   off under Reduce Motion. Transforms and opacity only, so it stays cheap. */
+.bgx-glow,.bgx-calm,.bgx-lens{position:absolute;pointer-events:none;display:none}
+body[data-skin="lab"] .bgx-glow,body[data-skin="lab"] .bgx-calm,body[data-skin="lab"] .bgx-lens{display:block}
+.bgx-glow,.bgx-calm{inset:-25%;z-index:0;will-change:transform;transition:opacity 4s ease}
+.bgx-glow{background:radial-gradient(34% 30% at 30% 28%,rgba(59,229,157,.13),transparent 70%),
+    radial-gradient(30% 28% at 70% 62%,rgba(52,196,206,.10),transparent 70%);
+  opacity:calc(.28 + .72*var(--bgp,.3));animation:bgxA 70s ease-in-out infinite alternate}
+.bgx-calm{background:radial-gradient(38% 34% at 50% 40%,rgba(116,183,206,.12),transparent 72%);opacity:0;
+  animation:bgxB 110s ease-in-out infinite alternate}
+body.bgx-brk .bgx-glow{opacity:.18}
+body.bgx-brk .bgx-calm{opacity:1}
+@keyframes bgxA{0%{transform:translate3d(-4%,-3%,0) scale(1)}50%{transform:translate3d(5%,3%,0) scale(1.08)}100%{transform:translate3d(-2%,5%,0) scale(1.02)}}
+@keyframes bgxB{0%{transform:translate3d(3%,-2%,0)}100%{transform:translate3d(-4%,4%,0)}}
+.bgx-lens{inset:0;z-index:3;opacity:0;transition:opacity .7s ease;
+  background-image:linear-gradient(rgba(59,229,157,.26) 1px,transparent 1px),linear-gradient(90deg,rgba(59,229,157,.26) 1px,transparent 1px);
+  background-size:96px 96px;background-position:-1px -1px;
+  -webkit-mask-image:radial-gradient(260px circle at var(--mx,-999px) var(--my,-999px),#000,rgba(0,0,0,.35) 40%,transparent 72%);
+  mask-image:radial-gradient(260px circle at var(--mx,-999px) var(--my,-999px),#000,rgba(0,0,0,.35) 40%,transparent 72%)}
+body.bgx-ptr .bgx-lens{opacity:.75}
+body.bgx-still .bgx-glow,body.bgx-still .bgx-calm{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){
+  .bgx-glow,.bgx-calm{animation:none;transition:none}
+  .bgx-lens{display:none!important}
+  #app.nav-in .wkrow>.week{animation:none}
+  #app .go-tile,#app .wkrow .week{transition:none}
+  #app .wkrow .week:hover{transform:none}
+}
 </style>
 
-<div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="aura" aria-hidden="true"><i></i><i></i><i></i><b class="bgx-glow"></b><b class="bgx-calm"></b><b class="bgx-lens"></b></div>
 
 <aside class="side" id="side" hidden>
   <button class="railtog" id="bRail" title="Collapse the sidebar" aria-label="Collapse the sidebar">
@@ -8387,8 +8487,47 @@ var VIEWS=[['today','Today','home'],['tasks','Tasks','check'],['plan','Plan','ca
    dropping someone on a page that no longer exists */
 var VMAP={overview:'today',coverage:'papers',redo:'papers',topics:'progress'};
 
+/* ---------- build 200: living background (Lab look) ----------
+   --bgp on body is today's study against the day's goal (0..1), which the
+   glow's strength follows; bgx-brk turns it calm during a break. The grid
+   lens follows a fine pointer, throttled to one write per frame. bgx-still
+   pauses the drift whenever the window is hidden or not in front. */
+var BGX={t:0,raf:0,x:0,y:0,idle:0,on:false};
+function bgxTick(force){
+  try{
+    var b=document.body;b.classList.toggle('bgx-brk',!!(typeof brkNow==='function'&&brkNow()));
+    var now=Date.now();if(!force&&now-BGX.t<15000)return;BGX.t=now;
+    var p=.3;
+    if(S.cfg&&hubOn()){
+      var t=todayISO(),ts=timeStats(),done=Math.round(ts.day[t]||0),e=dgMap()[t];
+      var g=(e&&e.g)||0;if(!g){try{g=dayBlk(calBlocks(t));}catch(x){g=0;}}
+      if(!g)g=180;
+      p=Math.max(0,Math.min(1,done/g));
+    }
+    b.style.setProperty('--bgp',p.toFixed(3));
+  }catch(e){}
+}
+function bgxInit(){
+  if(BGX.on)return;BGX.on=true;
+  var a=document.querySelector('.aura'),b=document.body;if(!a)return;
+  var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)'),fine=window.matchMedia&&matchMedia('(pointer:fine)');
+  function still(){b.classList.toggle('bgx-still',document.hidden||!document.hasFocus());}
+  document.addEventListener('visibilitychange',function(){still();if(!document.hidden)bgxTick(true);});
+  window.addEventListener('blur',still);window.addEventListener('focus',still);still();
+  function draw(){BGX.raf=0;a.style.setProperty('--mx',BGX.x+'px');a.style.setProperty('--my',BGX.y+'px');}
+  document.addEventListener('pointermove',function(e){
+    if(e.pointerType!=='mouse'||(rm&&rm.matches)||(fine&&!fine.matches))return;
+    BGX.x=e.clientX;BGX.y=e.clientY;
+    if(!BGX.raf)BGX.raf=requestAnimationFrame(draw);
+    if(!b.classList.contains('bgx-ptr'))b.classList.add('bgx-ptr');
+    clearTimeout(BGX.idle);BGX.idle=setTimeout(function(){b.classList.remove('bgx-ptr');},2600);
+  },{passive:true});
+  document.documentElement.addEventListener('mouseleave',function(){b.classList.remove('bgx-ptr');});
+  setInterval(function(){if(!document.hidden)bgxTick(true);},60000);
+}
 function render(){
   $('boot').hidden=true;
+  bgxInit();
   regTracks();
   if(!S.cfg||!S.cfg.subjects||!S.cfg.subjects.length){openSetup(true);return;}
   $('setupView').hidden=true;$('app').hidden=false;$('side').hidden=false;$('mtop').hidden=false;
@@ -8436,6 +8575,7 @@ function render(){
   lsSet();
   aiMount();
   musMount();
+  bgxTick();
   phTabs(all);
   tasksPromptMaybe();
   focusBack(fsel);
@@ -8623,7 +8763,9 @@ function renderSide(all){
   /* build 181 (simplify): Plan is a daily page, so it sits on the rail with
      Today, Papers, Progress and Tasks. More keeps Syllabus, and Group only
      once a group exists; until then Group lives in the Settings menu. */
-  var NAV_MORE={syllabus:1,group:1},NAV_ORD=['today','plan','papers','progress','tasks'];
+  /* build 200 (Maxim): no More fold. Syllabus is an ordinary item, and Group
+     joins the list only once it is in use (groupLive) */
+  var NAV_MORE={},NAV_ORD=['today','plan','papers','progress','tasks','syllabus','group'];
   function navB(v){
     return '<button class="nav-b" data-v="'+v[0]+'" title="'+esc(v[1])+'">'
       +ic(v[2])+'<span class="lb">'+esc(v[1])+'</span>'
@@ -8631,25 +8773,16 @@ function renderSide(all){
   }
   var vis=VIEWS.filter(function(v){return (v[0]!=='plan'||hubOn())&&(v[0]!=='tasks'||tasksOn())&&(v[0]!=='group'||groupLive());});
   vis.sort(function(a,b){var i=NAV_ORD.indexOf(a[0]),j=NAV_ORD.indexOf(b[0]);return (i<0?99:i)-(j<0?99:j);});
-  var mOpen=!!NAV_MORE[S.view];
-  if(!mOpen)try{mOpen=!!localStorage.getItem(LS+'.more');}catch(e){}
   /* the rail is rebuilt only when what it lists changes, so the control under
      the pointer or the keyboard survives a save and the active marker can move */
-  var navH=vis.filter(function(v){return !NAV_MORE[v[0]];}).map(navB).join('')
-    +'<details class="navmore" id="navMore">'
-    +'<summary class="nav-b" title="More">'+ic('layers')+'<span class="lb">More</span>'+chev('ic ic-s chv')+'</summary>'
-    +vis.filter(function(v){return NAV_MORE[v[0]];}).map(navB).join('')+'</details>';
+  var navH=vis.map(navB).join('');
   var nv=$('nav');
   if(nv._h!==navH){
     nv._h=navH;nv.innerHTML=navH;
-    $('navMore').open=mOpen;
-    $('navMore').addEventListener('toggle',function(){
-      try{if(this.open)localStorage.setItem(LS+'.more','1');else localStorage.removeItem(LS+'.more');}catch(e){}
-    });
     Array.prototype.forEach.call(nv.querySelectorAll('[data-v]'),function(b){
       b.onclick=function(){S.view=b.getAttribute('data-v');closeNav();window.scrollTo(0,0);render();};
     });
-  }else if(NAV_MORE[S.view])$('navMore').open=true;
+  }
   Array.prototype.forEach.call(nv.querySelectorAll('[data-v]'),function(b){
     var on=b.getAttribute('data-v')===S.view;
     b.classList.toggle('on',on);
@@ -8781,6 +8914,9 @@ function wire(root){
     b.onclick=function(){openLog(b.getAttribute('data-pid'));};
   });
 }
+function storeBad(){return !(S.canWrite!==false&&S.db&&!S.syncErr);}
+/* build 200: a card name that fits one line; the core keeps its usual short names */
+function lcName(s){var k=s&&s.key;return k==='tok'?'TOK':k==='cas'?'CAS':cardLabel(s);}
 function storeLine(){
   var cls='store',txt;
   if(S.canWrite===false)
@@ -9367,9 +9503,13 @@ function viewToday(all){
     goHTML='<div class="go">'+((gm&&gm.url)
       ?'<a class="btn btn-p btn-lg" id="bGoOn"'+gat+' href="'+esc(gm.url)+'" target="_blank" rel="noopener noreferrer">'+goIn+'</a>'
       :'<button class="btn btn-p btn-lg" id="bGoOn"'+gat+'>'+goIn+'</button>')
-      +'<div class="go-why">'+(gp.why?esc(gp.why)+' \u00b7 ':'')
-      +'<button type="button" class="go-brk" id="bBrkAny">or take a break</button></div></div>';
+      +(gp.why?'<div class="go-why">'+esc(gp.why)+'</div>':'')+'</div>';
   }
+  /* build 200 (Maxim): one big button; a break and logging elsewhere are two
+     small matching links under it */
+  if(hub&&!timer())goHTML+='<div class="go-alt">'
+    +(brkNow()?'':'<button type="button" class="go-lnk" id="bBrkAny">Take a break</button><span class="go-sep" aria-hidden="true"></span>')
+    +'<button type="button" class="go-lnk" id="bQuick" title="Studied somewhere else? Type it on one line or tap it in">Log a session<kbd class="qlk">'+qlHint()+'</kbd></button></div>';
 
   var lede=mline([
     left>0?fct(left,'paper'+(left===1?'':'s')+' still unsat','mk'):qt('every paper in your bank is sat'),
@@ -9377,11 +9517,11 @@ function viewToday(all){
     hub?fct(hm(ts.week),'logged this week','acc'):''
   ]);
   var h='<section class="hero">'
-    +'<div class="eyebrow"><i aria-hidden="true"></i>'+(d>0?d+' days to '+esc(sesName(c.examSes)+' '+c.examYear)
-                                :esc(sesName(c.examSes)+' '+c.examYear)+' has been and gone')+'</div>'
+    /* build 200 (Maxim): the countdown lives in the rail on a computer and in
+       the top bar on a phone, so the page no longer repeats it */
     +'<h2>What do you want to study today?</h2>'
     /* in hub mode the week strip below says this line's three facts */
-    +(hub?'':'<p class="mline">'+lede+'</p>')+goHTML+'</section>';
+    +(hub?'':'<p class="mline">'+lede+'</p>')+(goHTML?'<div class="go-tile">'+goHTML+'</div>':'')+'</section>';
 
   /* build 42: the week, as one figure and seven bars, today last. Each day is
      timeStats' own per-day count, so the bars and the figure agree. */
@@ -9394,19 +9534,20 @@ function viewToday(all){
       if(dm>dmx)dmx=dm;
     }
     var wh=Math.floor(Math.round(ts.week)/60),wm=Math.round(ts.week)%60,mw=meWeek();
-    h+='<div class="week glass" data-spot>'
-      +'<div class="fig"><b><span data-wh>'+wh+'</span><small>h</small><span data-wm>'+wm+'</span><small>m</small></b>'
-      +'<span>logged this week</span></div>'
-      +'<div class="days">'+dl.map(function(x){
+    /* build 200 (Maxim): the week is two tiles, the total raised above the
+       bars. Papers unsat and due again live on Papers now; time for you is
+       one line under the total. */
+    h+='<div class="wkrow">'
+      +'<div class="week wk-fig glass" data-spot><div class="fig"><b><span data-wh>'+wh+'</span><small>h</small><span data-wm>'+wm+'</span><small>m</small></b>'
+      +'<span>logged this week</span>'
+      +'<button type="button" class="me-l" data-meplan title="Exercise, sport, rest: plan some time for yourself">'
+        +(mw.mins?'<b>'+esc(hm(mw.mins))+'</b> time for you':'Plan time for you')+'</button></div></div>'
+      +'<div class="week wk-bars glass" data-spot><div class="days">'+dl.map(function(x){
           return '<div class="d'+(x.m?' has':'')+(x.now?' now':'')+'" data-day="'+x.k+'" title="'
             +DL[x.w]+' · '+(x.m?hm(x.m):'nothing logged')+'">'
             +(x.m?'<b class="v">'+(x.m<60?x.m+'<small>m</small>':Math.floor(x.m/60)+'<small>h</small>'+(x.m%60?('0'+x.m%60).slice(-2):''))+'</b>':'')
             +'<span class="bt"><i style="height:'+(dmx?Math.round(x.m/dmx*100):0)+'%"></i></span><em>'+DN[x.w]+'</em></div>';
-        }).join('')+'</div>'
-      +'<div class="side-f"><div><b data-cu>'+left+'</b><span>papers still unsat</span></div>'
-      +(REDO_ON?'<div><b data-cu>'+nRedo+'</b><span>due another go</span></div>':'')
-      +'<div class="me-f" data-meplan role="button" tabindex="0" title="Exercise, sport, rest: plan some time for yourself"><b>'+esc(hm(mw.mins))+'</b><span>time for you</span></div></div>'
-      +'</div>';
+        }).join('')+'</div></div></div>';
     /* build 95: a nudge, only when the week is all study */
     var meAhead=S.events.some(function(e){if(e.kind!=='me')return false;for(var i=0;i<7;i++){var d=new Date();d.setDate(d.getDate()+i);var q=isoOf(d);if(calOccurs(e,q)&&!(e.nd&&e.nd[q]))return true;}return false;});
     /* build 181 (simplify): the banner is a weekly reminder, not a fixture.
@@ -9429,6 +9570,24 @@ function viewToday(all){
     /* build 42: a ring for the share of papers sat, the count, and time. The
        average and the trend stay in the tooltip and on Progress. */
     var pp=Math.round(m.pct),lh=hub?lcHours(k,ts):null;
+    if(hub){
+      /* build 200 (Maxim): one calm card for every subject, core ones too.
+         The ring is this week, filled against your usual week; the one other
+         number is the total. Averages stay in the tooltip and on Progress. */
+      var np=npSub(s),lt=lastAny?days(parseD(lastAny),parseD(todayISO())):null;
+      if(np)tip=subjLabel(s)+' \u2014 '+(mins?hm(mins)+' logged in all':'no time logged yet')+(lastAny?', last studied '+staleText(lt):'');
+      tip+='. This week '+hm(lh.wk)+(lh.tot?'; the ring fills at your usual week of '+hm(lh.avgW)+' (about '+hm(lh.avgD)+' a day)':'');
+      h+='<button class="lc hrs'+(np?' core':'')+'" data-spot data-sk="'+esc(k)+'" data-study="'+esc(k)+'" title="'+esc(tip)+'"'
+        +' style="--p:'+lh.p+';--h:'+subjHue(k)+'">'
+        +'<span class="t"><h3>'+esc(lcName(s))+'</h3><span class="lvl">'+esc(np?(SUBJECTS[s.key]&&SUBJECTS[s.key].track?'Task':'Core'):s.level)+'</span>'
+        +'<span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span>'
+        +'<span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="tr" cx="30" cy="30" r="24"/>'
+        +'<circle class="fl" cx="30" cy="30" r="24"/></svg><b>'+hShort(lh.wk)+'<small>'+(lh.wk<60?'m':'h')+'</small><em>this wk</em></b></span>'
+        +'<span class="fig"><span class="big">'+(lh.tot?hmRich(lh.tot)+'<small> total</small>':'<small>no time yet</small>')+'</span>'
+        +(lastAny?'<span class="when">'+esc('studied '+(lt===1?'1d ago':staleText(lt)))+'</span>':'')+'</span>'
+        +'</button>';
+      return;
+    }
     if(npSub(s)){
       /* build 65: no papers to count, so the card is the time alone */
       h+='<button class="lc np" data-spot data-sk="'+esc(k)+'" data-'+(hub?'study':'go')+'="'+esc(k)+'" title="'
@@ -9480,15 +9639,12 @@ function viewToday(all){
   /* build 42: the tile strip and the spec-confidence list are gone from
      Today (Progress and Syllabus -> Weakest carry them). The storage warning
      is not: it sits under the cards. */
-  h+=storeLine();
+  if(storeBad())h+=storeLine();
 
   /* The list of what you have done lives under Progress → Time, where it can
      be searched and filtered. Today keeps only the way in. */
-  if(hub){
-    /* build 181 (simplify): one way in. The sheet takes a typed line
-       (phys 45 good) or taps, so Quick log and Log a session are one button */
-    h+='<div class="foot qlrow"><button class="btn" id="bQuick" title="Studied somewhere else? Type it on one line or tap it in">Log a session<kbd class="qlk">'+qlHint()+'</kbd></button></div>';
-  }
+  /* build 181 made Log a session the one way in; build 200 moved it up under
+     the big button, beside Take a break */
 
   /* While a clock is running the page is the clock: everything else folds
      behind one handle and comes back when you reach for it. */
@@ -11556,7 +11712,15 @@ function viewPapers(all){
   /* build 102: find any paper by typing, across every subject */
   var pfq=S.pfq||'';
   var pPend=papPendAll().filter(function(r){return S.idx&&S.idx[r.pap];});
+  /* build 200 (Maxim): papers still unsat and due another go moved here from
+     Today, where you can act on them. Counts cover every subject. */
+  var psIds={},psSat={};all.filter(countable).forEach(function(x){psIds[x.id]=1;});
+  S.attempts.forEach(function(a){if(psIds[a.paperId])psSat[a.paperId]=1;});
+  var psLeft=Object.keys(psIds).length-Object.keys(psSat).length;
+  var pSum='<div class="pap-sum"><span class="ps-f"><b>'+psLeft+'</b> paper'+(psLeft===1?'':'s')+' still unsat across your subjects</span>'
+    +(REDO_ON&&nRedo?'<button type="button" class="ps-f ps-go" id="bPsRedo" title="Open the redo queue"><b>'+nRedo+'</b> due another go</button>':'')+'</div>';
   $('app').innerHTML=timerCard()
+    +pSum
     +(pPend.length?'<section class="sec"><div class="infobox" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
       +'<b>Waiting for a mark:</b>'+pPend.map(function(r){var pp=S.idx[r.pap];
         return '<button class="btn btn-sm" data-pmark="'+esc(r.pap)+'">'+esc(paperName(pp))+' · add the mark</button>';}).join('')
@@ -11581,6 +11745,7 @@ function viewPapers(all){
       +'</div>')
     +'</section>';
   S.gridTable=(mode==='table');
+  if($('bPsRedo'))$('bPsRedo').onclick=function(){S.pmode='redo';window.scrollTo(0,0);render();};
   Array.prototype.forEach.call($('app').querySelectorAll('[data-pmark]'),function(b){
     b.onclick=function(){openLog(b.getAttribute('data-pmark'),'new');};});
   wireTimer($('app'));
