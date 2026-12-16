@@ -5016,7 +5016,7 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='198';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='199';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
                cond:'timed',near:4,redo:[14,28,56],basis:'hard',freq:'12',
@@ -6816,7 +6816,7 @@ async function planAutoRun(evs,back,ask,conf){
     if(!occs.length)continue;
     var ss=[];
     S.sessions.forEach(function(r){
-      if(r.date===iso&&!pSid[r.id])ss.push({id:r.id,ev:r.ev||'',sk:r.subj+r.level,date:r.date,at:sessAt(r),mins:r.mins||0});
+      if(r.date===iso&&!pSid[r.id])ss.push({id:r.id,ev:r.ev||'',sk:r.subj+r.level,date:r.date,at:sessAt(r),mins:sessLen(r)});
     });
     var cp=ss.length?calPair(iso,allO,ss):{pair:{},hit:{}};
     /* build 80: a done mark that points at a sitting another block owns is
@@ -7083,7 +7083,7 @@ function planPending(){
     /* a block a logged sitting already pairs with is done, even in the minute
        before the done mark is written */
     evs.forEach(function(e){if(calOccurs(e,iso)&&!papAt(e,iso))occs.push({id:e.id,sk:e.sk,s0:e.s0||0,s1:(e.s0||0)+evMins(e),sid:(e.nd&&e.nd[iso])?'':((e.dn&&e.dn[iso])||'')});});
-    S.sessions.forEach(function(r){if(r.date===iso)ss.push({id:r.id,ev:r.ev||'',sk:r.subj+r.level,date:r.date,at:sessAt(r),mins:r.mins||0});});
+    S.sessions.forEach(function(r){if(r.date===iso)ss.push({id:r.id,ev:r.ev||'',sk:r.subj+r.level,date:r.date,at:sessAt(r),mins:sessLen(r)});});
     var hit=(occs.length&&ss.length)?calPair(iso,occs,ss).hit:{};
     evs.forEach(function(e){
       if(!calOccurs(e,iso)||hit[e.id])return;
@@ -7229,12 +7229,15 @@ function timerMins(t){
 function pomCfg(){var a=prefs().pom;return {f:a[0],s:a[1],l:a[2],every:a[3]};}
 function onBreak(t){t=t||timer();return !!(t&&t.md==='pom'&&t.ph==='b');}
 /* focus minutes in this sitting: banked blocks, plus the block running now */
-function pomFocus(t){
+/* build 199: banked as seconds and rounded once, so short focus blocks do not
+   each round on their own (older clocks only have whole minutes in bank) */
+function pomFocusSecs(t){
   t=t||timer();if(!t)return 0;
-  var n=t.bank||0;
-  if(t.ph!=='b')n+=Math.round(timerSecs(t)/60);
+  var n=(t.bs!=null)?t.bs:(t.bank||0)*60;
+  if(t.ph!=='b')n+=timerSecs(t);
   return n;
 }
+function pomFocus(t){return Math.round(pomFocusSecs(t)/60);}
 /* seconds still to run in the current phase; negative once it is over */
 function phaseLeft(t){t=t||timer();if(!t)return 0;return planMins(t)*60-timerSecs(t);}
 /* The digits. The open clock counts UP through the length you meant to work
@@ -7260,7 +7263,7 @@ async function pomStep(){
     return;
   }
   var done=(t.done||0)+(timerSecs(t)>=60?1:0),long=(done%Math.max(1,c.every))===0;
-  await setTimer(reclock(t,{ph:'b',done:done,bank:pomFocus(t),rung:0,long:long?1:0,
+  await setTimer(reclock(t,{ph:'b',done:done,bank:pomFocus(t),bs:pomFocusSecs(t),rung:0,long:long?1:0,
                             plan:long?c.l:c.s,gs:t.gs||Date.now(),
                             start:auto?Date.now():null,acc:0}));
 }
@@ -7330,7 +7333,7 @@ async function startTimer(sk,mid,lbl,x){
      already reads it — the ring, the nudge, the typed length — keeps working
      across a focus block and the break after it without being told. */
   await setTimer({sk:sk,m:mid,lbl:lbl||'',note:'',aim:x.aim||'',ev:x.ev||'',
-                  md:pom?'pom':'open',ph:'f',done:0,bank:0,rung:0,long:0,
+                  md:pom?'pom':'open',ph:'f',done:0,bank:0,bs:0,rung:0,long:0,
                   plan:x.plan||(pom?p.pom[0]:(m.last||m.mins||45)),
                   start:Date.now(),acc:0});
 }
@@ -7367,10 +7370,23 @@ function reclock(t,patch){
    pomodoro break) is kept as a time span, like breaks are, so the Plan can draw
    a session with a gap in it as pieces at the times you really worked. `gs` on
    the clock is when the current gap began. */
+/* build 199: a stretch from a to b (ms) as one {d,s0,m} per day it touches,
+   so a break or pause that runs past midnight is not cut off at 24:00 */
+function dayRecs(a,b){
+  var out=[],cur=a;
+  while(cur<b&&out.length<3){
+    var st=new Date(cur),s0=st.getHours()*60+st.getMinutes(),mid=new Date(st);
+    mid.setHours(24,0,0,0);
+    var e=Math.min(b,mid.getTime()),m=Math.round((e-cur)/60000);
+    if(m>=1)out.push({d:isoOf(st),s0:s0,m:Math.min(1440-s0,m)});
+    cur=e;
+  }
+  if(!out.length){var s1=new Date(a);out.push({d:isoOf(s1),s0:s1.getHours()*60+s1.getMinutes(),m:1});}
+  return out;
+}
 function tgapKeep(a,b){
   if(!a||!b||b-a<60000)return;
-  var st=new Date(a),s0=st.getHours()*60+st.getMinutes();
-  var ls=((S.cfg&&S.cfg.tgaps)||[]).concat([{d:isoOf(st),s0:s0,m:Math.max(1,Math.min(1440-s0,Math.round((b-a)/60000)))}]);
+  var ls=((S.cfg&&S.cfg.tgaps)||[]).concat(dayRecs(a,b));
   if(ls.length>400)ls=ls.slice(ls.length-400);
   S.cfg=Object.assign({},S.cfg,{tgaps:ls});
 }
@@ -7400,14 +7416,15 @@ function brkLeft(b){b=b||brkNow();return b?b.plan*60-brkSecs(b):0;}
 async function setBrk(b){S.cfg=Object.assign({},S.cfg,{brk:b||null});lsSet();await saveCfg();}
 /* build 111: every break you take is kept as a time span, so the Plan can show
    it beside what you studied. Breaks under a minute are not worth a mark. */
-function brkRecOf(b){
-  var secs=brkSecs(b);if(secs<60)return null;
-  var st=new Date(Date.now()-secs*1000),s0=st.getHours()*60+st.getMinutes();
-  return {d:isoOf(st),s0:s0,m:Math.max(1,Math.min(1440-s0,Math.round(secs/60))),p:b.plan};
+function brkRecsOf(b){
+  var secs=brkSecs(b);if(secs<60)return [];
+  var now=Date.now();
+  return dayRecs(now-secs*1000,now).map(function(r){r.p=b.plan;return r;});
 }
+function brkRecOf(b){var l=brkRecsOf(b);return l.length?l[0]:null;}
 function brkKeep(b){
-  var r=b&&brkRecOf(b);if(!r)return;
-  var ls=((S.cfg&&S.cfg.brks)||[]).concat([r]);
+  var rs=b?brkRecsOf(b):[];if(!rs.length)return;
+  var ls=((S.cfg&&S.cfg.brks)||[]).concat(rs);
   if(ls.length>400)ls=ls.slice(ls.length-400);
   S.cfg=Object.assign({},S.cfg,{brks:ls});
 }
@@ -9636,7 +9653,15 @@ function sessAt(r){
   var d=new Date(r.at);
   if(isNaN(d.getTime())||isoOf(d)!==r.date)return null;
   var end=d.getHours()*60+d.getMinutes(),s0=end-Math.max(1,r.mins||0);
-  return s0<0?null:s0;
+  /* build 199: a sitting that ran past midnight is drawn on the day it ended,
+     from 00:00 to when it ended (it used to lose its time and sit above the
+     grid). sessLen gives the part after midnight; the record keeps all its
+     minutes, so totals are unchanged. */
+  return s0<0?0:s0;
+}
+function sessLen(r){
+  var m=r&&r.mins||0,a=sessAt(r);if(a!==0||!r.at)return m;
+  var d=new Date(r.at);return Math.max(1,Math.min(m,d.getHours()*60+d.getMinutes()));
 }
 /* build 156: a timed sitting with a stop in the middle, drawn as the pieces
    you actually worked. The record only knows when it ended and how many
@@ -9780,7 +9805,7 @@ function calBlocks(iso,all){
     if(e.kind==='study'&&e.sk&&calOccurs(e,iso)){cOccs.push({id:e.id,sk:e.sk,s0:e.s0||0,s1:(e.s0||0)+evMins(e),ca:+e.ca||0,up:iso>nowISO||(iso===nowISO&&(e.s0||0)>nowM),sid:(e.nd&&e.nd[iso])?'':((e.dn&&e.dn[iso])||'')});cEv[e.id]=e;}
   });
   S.sessions.forEach(function(r){
-    if(r.date===iso&&!pDone[r.id])cSess.push({id:r.id,ev:r.ev||'',sk:r.subj+r.level,date:r.date,at:sessAt(r),mins:r.mins||0,end:+r.at||0});
+    if(r.date===iso&&!pDone[r.id])cSess.push({id:r.id,ev:r.ev||'',sk:r.subj+r.level,date:r.date,at:sessAt(r),mins:sessLen(r),end:+r.at||0});
   });
   if(cOccs.length&&cSess.length)cpr=calPair(iso,cOccs,cSess);
   S.events.forEach(function(e){
@@ -9825,26 +9850,27 @@ function calBlocks(iso,all){
       +((r.what||'').trim()?', '+r.what.trim():'');
     var po=cpr.pair[r.id]?cEv[cpr.pair[r.id]]:null;
     if(po){
-      var pl0=po.s0||0,pln=evMins(po),mn=r.mins||0,rs0=(at===null)?pl0:at;
+      var pl0=po.s0||0,pln=evMins(po),mn=r.mins||0,rs0=(at===null)?pl0:at,ml=sessLen(r);
       var diff=(at!==null&&Math.abs(at-pl0)>=10)||Math.abs(mn-pln)>=10;
       var pTxt='planned '+calClk(pl0)+' · '+hm(pln);
-      var pb={k:'did',id:r.id,s0:rs0,s1:rs0+((at===null)?pln:Math.max(10,mn)),
+      var pb={k:'did',id:r.id,s0:rs0,s1:rs0+((at===null)?pln:Math.max(10,ml)),
         cls:'calb did done',hue:subjHue(r.subj+r.level),evp:po.id,dm:mn,pm:cUsed[po.id]?0:pln,
         t:'✓ '+ttl,
-        m:((at===null)?'':calClk(at)+'–'+calClk(at+mn)+' · ')+hm(mn)+' · '+sessMethod(r),
+        m:((at===null)?'':calClk(at)+'–'+calClk(at+ml)+' · ')+hm(mn)+' · '+sessMethod(r),
         tip:tip+(at===null?'':' ('+calClk(at)+')')+'. Planned: '+evTitle(po)+', '+pTxt.slice(8)
           +'. Shift-click to edit the plan.'};
-      var ppc=(at===null)?null:sessPieces(iso,at+mn,mn);
+      var ppc=(at===null)?null:sessPieces(iso,at+ml,ml);
       if(ppc)calSplit(timed,pb,ppc,mn);else timed.push(pb);
       cUsed[po.id]=true;
       return;
     }
     if(at===null){untimed.push({k:'did',id:r.id,cls:'calpill did',
       t:hm(r.mins||0)+' · '+ttl,tip:tip+'. No clock reading, so it sits above the grid.'});return;}
-    var db={k:'did',id:r.id,s0:at,s1:at+Math.max(10,r.mins||0),cls:'calb did done',
+    var rl=sessLen(r);
+    var db={k:'did',id:r.id,s0:at,s1:at+Math.max(10,rl),cls:'calb did done',
       hue:subjHue(r.subj+r.level),
       t:'✓ '+ttl,m:calClk(at)+' · '+hm(r.mins||0)+' · '+((r.what||'').trim()||sessMethod(r)),tip:tip};
-    var dpc=sessPieces(iso,at+(r.mins||0),r.mins||0);
+    var dpc=sessPieces(iso,at+rl,rl);
     if(dpc){db.dm=r.mins||0;calSplit(timed,db,dpc,r.mins||0);}else timed.push(db);
   });
   /* A paper attempt carries a date and never a time of day, so it is always in
@@ -9853,12 +9879,12 @@ function calBlocks(iso,all){
     if(a.date!==iso||pMerged[a.id])return;
     var p=(S.idx&&S.idx[a.paperId])||{},pc=pctOf(a),aat=sessAt(a);
     /* build 148: one with a start time sits in its slot */
-    if(aat!==null){var amn=Math.max(10,a.mins||0);
+    if(aat!==null){var aln=sessLen(a),amn=Math.max(10,aln);
       var ab={k:'paper',id:a.paperId,aid:a.id,s0:aat,s1:aat+amn,dm:a.mins||0,cls:'calb did done',hue:subjHue(a.subj+a.level),
         t:'\u2713 '+(p.id?papShort(p):a.subj+' paper')+' \u00b7 '+Math.round(pc)+'%',
-        m:calClk(aat)+'\u2013'+calClk(aat+(a.mins||0))+' \u00b7 '+a.raw+'/'+a.total,
+        m:calClk(aat)+'\u2013'+calClk(aat+aln)+' \u00b7 '+a.raw+'/'+a.total,
         tip:(p.id?paperName(p):a.subj+' paper')+' \u2014 '+a.raw+' of '+a.total+' ('+Math.round(pc)+'%)'+(a.mins?', '+hm(a.mins):'')};
-      var apc=sessPieces(iso,aat+(a.mins||0),a.mins||0);
+      var apc=sessPieces(iso,aat+aln,aln);
       if(apc)calSplit(timed,ab,apc,a.mins||0);else timed.push(ab);
       return;}
     untimed.push({k:'paper',id:a.paperId,aid:a.id,cls:'calpill did',mins:a.mins||0,
@@ -9879,7 +9905,7 @@ function calBlocks(iso,all){
   /* build 111: breaks, as thin marks in the grid. They never count towards
      any hours and cannot be dragged; the live one grows until you are back. */
   var bks=((S.cfg&&S.cfg.brks)||[]).filter(function(x){return x&&x.d===iso;}).slice();
-  var bl=brkNow();if(bl&&iso===nowISO){var lr=brkRecOf(bl);if(lr&&lr.d===iso){lr.live=1;bks.push(lr);}}
+  var bl=brkNow();if(bl&&iso===nowISO){brkRecsOf(bl).forEach(function(lr){if(lr.d===iso){lr.live=1;bks.push(lr);}});}
   /* build 167 (Maxim): a break you took while a planned break was on is that
      break, the way a sitting takes its study block's place. The planned block
      is drawn once, at the times you actually took it, ticked */
@@ -11203,7 +11229,22 @@ function buildICS(){
   out.push('END:VCALENDAR');
   return out.join('\r\n')+'\r\n';
 }
-function icsVal(v){
+/* build 199: a wall clock in a named zone (DTSTART;TZID=America/New_York:...)
+   as this device's wall clock. An unknown zone name is read as floating. */
+function icsZoned(y,mo,d,h,mi,tz){
+  try{
+    var f=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    var guess=Date.UTC(y,mo-1,d,h,mi);
+    for(var k=0;k<2;k++){
+      var p={};f.formatToParts(new Date(guess)).forEach(function(x){p[x.type]=x.value;});
+      var seen=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute);
+      guess+=Date.UTC(y,mo-1,d,h,mi)-seen;
+    }
+    var u=new Date(guess);if(isNaN(u.getTime()))return null;
+    return {date:isoOf(u),min:u.getHours()*60+u.getMinutes()};
+  }catch(e){return null;}
+}
+function icsVal(v,tz){
   /* floating or zoned, both land as a local wall clock: a zoned stamp is
      converted once here so everything downstream is minutes from midnight */
   var m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(v.trim());
@@ -11213,6 +11254,7 @@ function icsVal(v){
     var u=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)));
     return {date:isoOf(u),min:u.getHours()*60+u.getMinutes()};
   }
+  if(tz){var z=icsZoned(+m[1],+m[2],+m[3],+m[4],+m[5],tz);if(z)return z;}
   return {date:m[1]+'-'+m[2]+'-'+m[3],min:(+m[4])*60+(+m[5])};
 }
 function parseICS(txt){
@@ -11222,7 +11264,7 @@ function parseICS(txt){
     if(/^BEGIN:VEVENT/i.test(ln)){cur={};return;}
     if(/^END:VEVENT/i.test(ln)){
       if(cur&&cur.s&&!cur.s.allday&&cur.s.date){
-        var s0=cur.s.min,s1=(cur.e&&!cur.e.allday&&cur.e.date===cur.s.date)?cur.e.min:s0+60;
+        var s0=cur.s.min,s1=(cur.e&&!cur.e.allday&&cur.e.date===cur.s.date)?cur.e.min:(cur.e&&!cur.e.allday&&cur.e.date>cur.s.date?1440:s0+60);
         if(s1<=s0)s1=Math.min(1440,s0+60);
         out.push({id:'e'+Math.random().toString(36).slice(2,10),
           kind:'other',sk:'',m:'',lbl:(cur.sum||'Imported block').slice(0,60),
@@ -11234,9 +11276,9 @@ function parseICS(txt){
     if(!cur)return;
     var i=ln.indexOf(':');if(i<0)return;
     var key=ln.slice(0,i).toUpperCase(),val=ln.slice(i+1);
-    var name=key.split(';')[0];
-    if(name==='DTSTART')cur.s=icsVal(val);
-    else if(name==='DTEND')cur.e=icsVal(val);
+    var name=key.split(';')[0],tzm=/;TZID=("?)([^;:"]+)\1/i.exec(ln.slice(0,i)),tz=tzm?tzm[2]:'';
+    if(name==='DTSTART')cur.s=icsVal(val,tz);
+    else if(name==='DTEND')cur.e=icsVal(val,tz);
     else if(name==='SUMMARY')cur.sum=val.replace(/\\n/g,' ').replace(/\\([;,\\])/g,'$1').trim();
     else if(name==='DESCRIPTION')cur.desc=val.replace(/\\n/g,'\n').replace(/\\([;,\\])/g,'$1').trim();
     else if(name==='RRULE'){
@@ -19451,7 +19493,10 @@ function gcWhen(x){
 var GC_FREQ={daily:'DAILY',weekly:'WEEKLY',monthly:'MONTHLY'};
 function gcRuleOut(e){
   var f=GC_FREQ[e.rep||'none'];if(!f)return [];
-  return ['RRULE:FREQ='+f+(e.till?';UNTIL='+e.till.replace(/-/g,'')+'T235959Z':'')];
+  /* build 199: UNTIL is UTC, so it is the end of that day HERE, converted */
+  var u='';
+  if(e.till){var td=parseD(e.till);td.setHours(23,59,59,0);u=';UNTIL='+td.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');}
+  return ['RRULE:FREQ='+f+u];
 }
 function gcRuleIn(rec){
   var out={rep:'none',till:'',odd:false};
@@ -19666,8 +19711,15 @@ function gcSessWant(a,td){
   }
   return want;
 }
-async function gcSessions(main,a,td,n){
+async function gcSessions(main,a,td,n,rem){
   var want=gcSessWant(a,td),map=Object.assign({},gcCfg().ss||{}),dirty=false;
+  /* build 199: a sync cut off after Google made an event but before its id was
+     saved left that event unknown, and the next sync made a second one. Logged
+     events Google holds that no key owns are taken back by title, day and start. */
+  var ownG={};Object.keys(map).forEach(function(k){if(map[k]&&map[k].g)ownG[map[k].g]=1;});
+  var orph={};Object.keys(rem||{}).forEach(function(id){var x=rem[id];
+    if(ownG[id]||!/Logged in IB Labs\s*$/.test(String(x.description||'')))return;
+    var R=gcFromRemote(x);if(!R)return;var kk=R.t+'|'+R.date+'|'+R.s0;if(!orph[kk])orph[kk]={id:id,x:x};});
   function body(w){var o={summary:w.t,description:w.n,startTime:gcIso(w.date,w.s0),endTime:gcIso(w.date,w.s1),timeZone:gcTz(),notificationLevel:'NONE'};
     /* build 193: an all-day item, free time so it blocks nothing */
     if(w.ad){o.startTime=w.date+'T00:00:00';o.endTime=tkAdd(w.date,1)+'T00:00:00';o.allDay=true;o.availability='AVAILABILITY_FREE';}
@@ -19681,10 +19733,18 @@ async function gcSessions(main,a,td,n){
         try{await gcUpdate(mk,m.g,body(w));map[ids[i]]={g:m.g,h:h,d:w.date,k:w.k};dirty=true;n.push++;continue;}
         catch(e){if(!e||e.code!=='tool_error')throw e;}
       }
+      var ok0=(!m||!m.g)&&!w.ad?orph[w.t+'|'+w.date+'|'+w.s0]:null;
+      if(ok0&&(ok0.x._cal||main)===w.k){
+        delete orph[w.t+'|'+w.date+'|'+w.s0];
+        try{await gcUpdate(w.k,ok0.id,body(w));map[ids[i]]={g:String(ok0.id),h:h,d:w.date,k:w.k};dirty=true;n.link++;continue;}
+        catch(e){if(!e||e.code!=='tool_error')throw e;}
+      }
       var got=await gcCreate(w.k,Object.assign(body(w),{useDefaultReminders:false}));
       if(got&&got.id){
         if(m&&m.g&&mk!==w.k){try{await gcDelete(mk,m.g);}catch(e){if(!e||e.code!=='tool_error')throw e;}}
-        map[ids[i]]={g:String(got.id),h:h,d:w.date,k:w.k};dirty=true;n.add++;}
+        map[ids[i]]={g:String(got.id),h:h,d:w.date,k:w.k};dirty=true;n.add++;
+        /* saved straight away, so a cut-off sync cannot lose it */
+        await gcSet({ss:map});}
     }
     /* deleted here, or now part of a block: off Google too. Older than the
        window: forgotten, and left where they are */
@@ -19715,7 +19775,7 @@ async function gcDays(instAll,a,b,save,drop,n){
     });
     var kids={};S.events.forEach(function(k){if(k.gcp===e.id&&k.gc)kids[k.gc]=k;});
     var nx=Object.assign({},e.x||{}),last=e.till&&e.till<b?e.till:b,used={};
-    for(var d=(e.date>a?e.date:a);d<last;d=tkAdd(d,1)){
+    for(var d=(e.date>a?e.date:a);d<=last;d=tkAdd(d,1)){
       if(!gcOccRaw(e,d))continue;
       if(ex[d]){
         nx[d]=1;
@@ -19748,6 +19808,7 @@ function gcSoon(ms){
   clearTimeout(GC.t);GC.t=setTimeout(function(){gcSync();},ms||4000);
 }
 function gcLiveRule(e,a){return (e.rep||'none')!=='none'?(!e.till||e.till>=a):e.date>=a;}
+var GC_CHK={};
 async function gcSync(o){
   o=o||{};
   if(!gcOn()||!S.cfg)return null;
@@ -19789,7 +19850,9 @@ async function gcSync(o){
     var seen={},byGc={};
     S.events.forEach(function(e){if(e.gc)byGc[e.gc]=e.id;});
     /* 3. every linked block */
-    var list=S.events.slice(),checks=0;
+    /* build 199: blocks asked for by id least recently first, so past the
+       40-a-pass cap the rest are checked on the next sync instead of never */
+    var list=S.events.slice().sort(function(p,q){return (GC_CHK[p.id]||0)-(GC_CHK[q.id]||0);}),checks=0;
     for(var k=0;k<list.length;k++){
       var e=evById(list[k].id);if(!e||!e.gc)continue;
       seen[e.gc]=1;
@@ -19806,6 +19869,7 @@ async function gcSync(o){
         /* a repeating event (the list only holds its instances), one outside
            the window, or one that has gone: ask for it by id */
         if(checks++>40){GC.again=false;continue;}
+        GC_CHK[e.id]=Date.now();
         try{rx=await gcGet(gcCur(e),e.gc);}catch(err){if(!err||err.code!=='tool_error')throw err;rx=null;}
       }
       if(!rx||rx.status==='cancelled'){
@@ -19908,7 +19972,7 @@ async function gcSync(o){
     /* 6. what you actually did: timed sessions that sit on the grid on their
        own go to Google one way, as "✓ Maths HL". A session that took a
        block's place is already there as that block; breaks stay here */
-    await gcSessions(cal,a,td,n);
+    await gcSessions(cal,a,td,n,rem);
     GC.err='';GC.last=Date.now();
     await gcSet({last:GC.last});
   }catch(e){
