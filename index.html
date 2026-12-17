@@ -1569,6 +1569,7 @@ body[data-skin="lab"] #pheadWrap.nav-in #phead>*{animation-name:labrise}
 .calb.drag{cursor:grabbing;box-shadow:0 10px 26px -10px rgba(0,0,0,.7)}
 .calghost{position:absolute;left:1px;right:3px;border:1px dashed var(--accent);border-radius:5px;
   background:var(--accent-soft);z-index:5;pointer-events:none;opacity:.8}
+.calghost.brk{z-index:8;opacity:.95;border-color:var(--fg-3);background:repeating-linear-gradient(135deg,var(--surface-2) 0 6px,var(--surface) 6px 12px)}
 .calrep{font-family:var(--f-data);font-size:9px;color:var(--fg-3);margin-right:3px}
 /* month: the same colours, one pill per thing, and the day number carries today */
 .calmo{border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface);overflow:hidden}
@@ -5164,7 +5165,7 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='203';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='204';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
                cond:'timed',near:4,redo:[14,28,56],basis:'hard',freq:'12',
@@ -10864,13 +10865,14 @@ function calWire(days,all,built){
   function paint(){
     if(!drag)return;
     if(!gh){gh=document.createElement('div');gh.className='calghost';}
+    gh.classList.toggle('brk',drag.mode==='brk');
     var host=cols[drag.ci];
     if(gh.parentNode!==host)host.appendChild(gh);
     var span=win.hi-win.lo,top=(drag.s0-win.lo*60)/60,hh=Math.max(0.28,(drag.s1-drag.s0)/60);
     if(top+hh>span)hh=Math.max(0.28,span-top);
     gh.style.top='calc(var(--calh) * '+top.toFixed(4)+')';
     gh.style.height='calc(var(--calh) * '+hh.toFixed(4)+' - 2px)';
-    gh.innerHTML='<span class="bm" style="padding:2px 6px;display:block">'
+    gh.innerHTML='<span class="bm" style="padding:2px 6px;display:block">'+(drag.mode==='brk'?'Break ':'')
       +calClk(drag.s0)+'–'+calClk(drag.s1)+'</span>';
   }
   function clear(){
@@ -10884,8 +10886,11 @@ function calWire(days,all,built){
   var tpend=null;
   function tcancel(){if(tpend){clearTimeout(tpend.t);tpend=null;}}
   grid.addEventListener('pointerdown',function(e){
-    if(e.button)return;
+    /* build 204 (Maxim): right-drag (or ctrl-drag on a Mac) draws a break the way a left-drag draws a block */
+    var rb=e.pointerType!=='touch'&&(e.button===2||(e.button===0&&e.ctrlKey));
+    if(e.button&&!rb)return;
     if(e.target.closest&&e.target.closest('.calhrs'))return;
+    if(rb){startBrkDrag(e);return;}
     if(e.pointerType==='touch'&&!e._ibArm){
       tcancel();
       var fake={clientX:e.clientX,clientY:e.clientY,target:e.target,pointerId:e.pointerId,button:0,pointerType:'touch',_ibArm:true,preventDefault:function(){}};
@@ -10905,9 +10910,23 @@ function calWire(days,all,built){
     if(e.pointerType==='touch'||tpend||(drag&&drag.armed))return;
     if(e.target.closest&&e.target.closest('.calhrs'))return;
     var ci=colAt(e.clientX);if(ci<0||!days[ci])return;
-    e.preventDefault();clear();
+    e.preventDefault();
+    /* a mouse right-click is handled by the press and release above (the menu
+       event comes on press on a Mac, after release elsewhere); this path is
+       only for a menu key or a click with no press seen */
+    if((drag&&drag.mode==='brk')||Date.now()-brkUp<800)return;
+    clear();
     brkAddSheet(isoOf(days[ci]),Math.round(minAt(e.clientY)/5)*5);
   });
+  var brkUp=0;
+  function startBrkDrag(e){
+    var ci=colAt(e.clientX);if(ci<0||!days[ci])return;
+    var m=Math.round(minAt(e.clientY)/5)*5;
+    drag={mode:'brk',ci:ci,ci0:ci,m0:m,s0:m,s1:m+15,moved:false};
+    try{grid.setPointerCapture(e.pointerId);}catch(err){}
+    e.preventDefault();
+    paint();
+  }
   function start(e){
     if(e.target.closest&&e.target.closest('.caltk'))return;
     var ci=colAt(e.clientX);if(ci<0)return;
@@ -10936,7 +10955,10 @@ function calWire(days,all,built){
     if(!drag)return;
     var m=minAt(e.clientY),ci=colAt(e.clientX);
     if(Math.abs(m-drag.m0)>6)drag.moved=true;
-    if(drag.mode==='new'){
+    if(drag.mode==='brk'){
+      if(drag.moved){var ba=snap(Math.min(drag.m0,m)),bb=snap(Math.max(drag.m0,m));
+        if(bb-ba<CALSNAP)bb=ba+CALSNAP;drag.s0=ba;drag.s1=bb;}
+    }else if(drag.mode==='new'){
       var a=snap(Math.min(drag.m0,m)),b=snap(Math.max(drag.m0,m));
       if(b-a<CALSNAP)b=a+(drag.moved?CALSNAP:60);
       drag.s0=a;drag.s1=b;
@@ -10953,6 +10975,7 @@ function calWire(days,all,built){
   function finish(e){
     if(!drag)return;
     var d=drag;clear();
+    if(d.mode==='brk'){brkUp=Date.now();brkAddSheet(isoOf(days[d.ci]),d.s0,d.moved?d.s1:null);return;}
     if(d.mode==='new'){
       /* build 99: time that has already gone is something you did, so it
          opens the session sheet with the full detail; ahead of now it is a plan */
@@ -11097,8 +11120,9 @@ function brkCutName(c){
   var r=c.r,sub=subByKey(r.subj+r.level);
   return (sub?shortLabel(sub):(r.subj||'Study'))+(c.k==='a'?' (paper)':'');
 }
-function brkAddSheet(iso,s0){
+function brkAddSheet(iso,s0,s1){
   s0=Math.max(0,Math.min(1425,s0||0));
+  s1=(s1&&s1>s0)?Math.min(1439,s1):Math.min(1439,s0+15);
   var LENS=[5,10,15,20,30,45,60];
   var dl=parseD(iso).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
   $('modal').innerHTML='<div class="scrim" id="scrimBA"><div class="sheet" role="dialog" aria-modal="true" aria-label="Add a break">'
@@ -11106,7 +11130,7 @@ function brkAddSheet(iso,s0){
     +'<div class="fgrid">'
     +'<div><label for="fBaS">From</label><div class="markrow">'
       +'<input type="time" id="fBaS" step="60" value="'+calClk(s0)+'">'
-      +'<span>to</span><input type="time" id="fBaE" step="60" value="'+calClk(Math.min(1439,s0+15))+'"></div></div>'
+      +'<span>to</span><input type="time" id="fBaE" step="60" value="'+calClk(s1)+'"></div></div>'
     +'<div><label>How long</label><div class="lq-chips ev-lens" id="baLens"></div></div>'
     +'<div class="hint" id="baCut"></div>'
     +'</div>'
