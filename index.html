@@ -5168,12 +5168,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='205';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='206';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.0';
+var VER='2.0.1';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -20009,6 +20009,10 @@ function gcDesc(e){
     desc.push((sub?subjLabel(sub)+(npSub(sub)?'':' '+sub.level):'Study')+' · '+methodName(e.m||'other'));
   }
   if((e.note||'').trim())desc.push(e.note.trim());
+  /* build 206 (Maxim: widget said 5h 30m, Plan 4h 55m): a block ticked done
+     with no sitting of its own counts only what Plan counts for it (a paper
+     logged on it, or nothing), so the widget reading Google can tell */
+  var cp=gcCounted(e);if(cp!==null)desc.push('Counted on Plan \u00b7 '+cp+' min');
   desc.push('From IB Labs');
   return desc.join('\n');
 }
@@ -20031,7 +20035,8 @@ function gcFromRemote(x){
   var r=gcRuleIn(x.recurrence);
   return {t:String(x.summary||x.title||'').trim().slice(0,200),date:s.date,s0:s0,s1:Math.min(1440,s1),
     rep:r.odd?'none':r.rep,till:r.odd?'':r.till,odd:r.odd,
-    n:String(x.description||'').replace(/\n?From IB Labs\s*$/,'').trim(),c:String(x.colorId||'')};
+    n:String(x.description||'').replace(/\n?From IB Labs\s*$/,'').replace(/\n?Counted on Plan \u00b7 \d+ min[ \t]*/,'').trim(),c:String(x.colorId||''),
+    cp:(function(m){return m?+m[1]:undefined;})(/(?:^|\n)Counted on Plan \u00b7 (\d+) min/.exec(String(x.description||'')))};
 }
 /* A block that is done shows in Google as it happened: "✓ Maths P1",
    from the first sitting that took its place to the end of the last, so
@@ -20112,11 +20117,24 @@ function gcSkipped(e){
   var c=' '+String(x.cls||'')+' ';
   return c.indexOf(' gone ')>=0&&c.indexOf(' ok ')<0;
 }
-function gcHash(o){var a=[String(o.t||'').trim(),o.date||'',+o.s0||0,+o.s1||0,o.rep||'none',o.till||''];if(o.c)a.push(o.c);return JSON.stringify(a);}
+function gcHash(o){var a=[String(o.t||'').trim(),o.date||'',+o.s0||0,+o.s1||0,o.rep||'none',o.till||''];if(o.c)a.push(o.c);if(o.cp!=null)a.push('cp'+o.cp);return JSON.stringify(a);}
 function gcLocal(e){
   var o={t:evTitle(e),date:e.date,s0:e.s0||0,s1:(e.s0||0)+evMins(e),rep:e.rep||'none',till:e.till||'',c:gcColor(e)};
   var d=gcDone(e);if(d){o.t=d.t;o.s0=d.s0;o.s1=d.s1;}
+  var cp=gcCounted(e);if(cp!==null)o.cp=cp;
   return o;
+}
+/* build 206: minutes Plan's "done" figure counts for a study block ticked done
+   that no sitting took the place of (its event keeps the planned times), or
+   null when the event's own span is the time studied */
+function gcCounted(e){
+  if(!e||e.kind!=='study'||!gcDone(e))return null;
+  var it=gcDay(e.date),lead=false,m=null;
+  it.forEach(function(x){
+    if(x.k==='did'&&x.evp===e.id)lead=true;
+    else if(x.k==='plan'&&x.id===e.id)m=Math.round(+x.pdm||0);
+  });
+  return (lead||m===null)?null:m;
 }
 function gcList(r){
   if(Array.isArray(r))return r;
