@@ -4243,6 +4243,11 @@ body.dk-mini #toastHost{z-index:10000}
 .fx-stage .fx-clock,.fx-stage .focus.live .fx-clock,.fx-stage .focus.brk.live .fx-clock{font-size:calc(var(--rs)*.23)!important;letter-spacing:-.045em}
 .fx-stage .fx-clock:has(.fx-pre){font-size:calc(var(--rs)*.19)!important}
 .fx-stage .fx-clock:has([data-p="2"]){font-size:calc(var(--rs)*.17)!important}
+/* build 203 (Maxim: "it doesn't fit"): the running clock's .live rule outranked the hours size, so 1:05:20 spilled past the ring */
+.fx-stage .focus .fx-clock:has([data-p="2"]),.fx-stage .focus.live .fx-clock:has([data-p="2"]),.fx-stage .focus.brk.live .fx-clock:has([data-p="2"]){font-size:calc(var(--rs)*.155)!important}
+.fx-stage .focus .fx-clock:has(.fx-pre),.fx-stage .focus.live .fx-clock:has(.fx-pre),.fx-stage .focus.brk.live .fx-clock:has(.fx-pre){font-size:calc(var(--rs)*.19)!important}
+.fx-stage .focus .fx-clock:has(.fx-pre):has([data-p="2"]),.fx-stage .focus.live .fx-clock:has(.fx-pre):has([data-p="2"]){font-size:calc(var(--rs)*.13)!important}
+.fx-k{white-space:nowrap}
 .fx-stage .fx-len{font-size:calc(var(--rs)*.23)}
 .fx-stage .fx-of{font-size:max(13px,calc(var(--rs)*.034));white-space:nowrap;margin-top:calc(var(--rs)*.02)}
 .fx-stage .fx-aim{font-size:max(13px,calc(var(--rs)*.03));max-width:100%;margin-top:4px;
@@ -5159,7 +5164,7 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='199';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='203';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
                cond:'timed',near:4,redo:[14,28,56],basis:'hard',freq:'12',
@@ -9422,14 +9427,17 @@ function goTimer(){
 function papPickSheet(sk){
   var sub=subByKey(sk);if(!sub){goStudySubject(sk);return;}
   var all=bank().filter(function(x){return x.subj+x.level===sk;}),mk=mocksOn(sub)?mocksFor(sub):[],q='';
-  var tm=timer(),mins=tm&&tm.sk===sk?timerMins(tm):0;
+  var tm=timer(),mins=tm&&tm.sk===sk?timerMins(tm):0,later=false;
   $('modal').innerHTML='<div class="scrim" id="scrimPP"><div class="sheet" role="dialog" aria-modal="true" aria-label="Which paper">'
     +'<div class="sheet-h"><div><h3>Which paper did you sit?</h3><p>'+esc(shortLabel(sub))+(mins?' \u00b7 '+esc(hm(mins))+' on the clock':'')+'</p></div>'+closeX('bClosePP')+'</div>'
-    +'<div class="pfind" style="margin-top:14px;max-width:none"><span class="pf-i">'+icRaw('search')+'</span>'
+    /* build 203 (Maxim: "no option for haven't marked it yet"): say it here, before the paper is picked */
+    +'<div class="seg2" id="ppMode" role="group" aria-label="Marked yet?" style="margin-top:14px">'
+    +'<button type="button" class="seg-b on" data-ppm="0" aria-pressed="true">I\u2019ve marked it</button>'
+    +'<button type="button" class="seg-b" data-ppm="1" aria-pressed="false">Not marked yet</button></div>'
+    +'<div class="pfind" style="margin-top:10px;max-width:none"><span class="pf-i">'+icRaw('search')+'</span>'
     +'<input type="search" id="ppFind" style="padding-left:36px" autocomplete="off" spellcheck="false" placeholder="'+(mk.length?'mock 2019 p2, m23 p1, nov 2019\u2026':'m23 p1, nov 2019 p2, tz1\u2026')+'" aria-label="Find the paper"></div>'
     +'<div id="ppRes" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:46vh;overflow:auto"></div>'
-    +'<div class="hint" style="margin-top:10px">Pick it and its form opens with the time filled in. Save logs the mark; '
-    +'<b>Not marked yet</b> logs the time now and keeps the paper waiting for its mark.</div>'
+    +'<p class="mline" id="ppHint" style="margin-top:10px">Pick it and its form opens with the time filled in.</p>'
     +'</div></div>';
   function draw(){
     var r=q?papFind(q,mk.concat(all),12):(mk.length?papFind('',mk,4):[]).concat(papFind('',all,mk.length?6:10));
@@ -9441,7 +9449,13 @@ function papPickSheet(sk){
   $('ppFind').onkeydown=function(e){if(e.key==='Enter'){var f=$('ppRes').querySelector('[data-ppp]');if(f)f.click();}};
   $('ppRes').onclick=function(e){var b=e.target.closest('[data-ppp]');if(!b)return;
     var id=b.getAttribute('data-ppp'),p=S.idx[id];if(!p)return;
-    S.mkDrop=null;curPaper=p;logSheet(p,attemptsFor(id),'new');};
+    S.mkDrop=null;curPaper=p;logSheet(p,attemptsFor(id),'new');
+    /* Not marked yet: the form's own button logs the time and keeps the paper waiting, so the data path is the one already used */
+    if(later&&$('bLater'))$('bLater').click();};
+  $('ppMode').onclick=function(e){var b=e.target.closest('[data-ppm]');if(!b)return;
+    later=b.getAttribute('data-ppm')==='1';
+    this.querySelectorAll('[data-ppm]').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});
+    $('ppHint').textContent=later?'Pick it and its time is logged now; it waits in Papers for its mark.':'Pick it and its form opens with the time filled in.';};
   $('bClosePP').onclick=closeSheet;
   scrimClose('scrimPP');
   setTimeout(function(){var f=$('ppFind');if(f&&!isPhone())f.focus();},60);
@@ -10885,6 +10899,15 @@ function calWire(days,all,built){
     start(e);
   });
   grid.addEventListener('touchmove',function(e){if(drag&&drag.armed&&e.cancelable)e.preventDefault();},{passive:false});
+  /* build 203 (Maxim: "right click on the plan to schedule breaks, including in
+     the past when I forgot to log one"): a right-click anywhere on a day adds a break there */
+  grid.addEventListener('contextmenu',function(e){
+    if(e.pointerType==='touch'||tpend||(drag&&drag.armed))return;
+    if(e.target.closest&&e.target.closest('.calhrs'))return;
+    var ci=colAt(e.clientX);if(ci<0||!days[ci])return;
+    e.preventDefault();clear();
+    brkAddSheet(isoOf(days[ci]),Math.round(minAt(e.clientY)/5)*5);
+  });
   function start(e){
     if(e.target.closest&&e.target.closest('.caltk'))return;
     var ci=colAt(e.clientX);if(ci<0)return;
@@ -11050,6 +11073,78 @@ function brkSheet(ref,evId){
     closeSheet();
     await brkSet(ls);
     toast('Break deleted',{undo:function(){brkSet(old);}});
+  };
+}
+
+/* build 203: a break added afterwards. Any timed sitting it lands inside loses
+   the minutes it overlaps (only the minutes it was actually working, so a
+   stretch already split by another break or a pause is never taken twice), and
+   the break joins cfg.brks, which splits that sitting on the Plan as usual.
+   A clock still running is left alone: its own break button handles that. */
+function brkCuts(iso,a,b){
+  var out=[];
+  [['s',S.sessions||[]],['a',S.attempts||[]]].forEach(function(L){L[1].forEach(function(r){
+    if(!r||r.date!==iso||sessAt(r)===null)return;
+    var d=new Date(r.at),end=d.getHours()*60+d.getMinutes(),mn=Math.max(1,r.mins||0);
+    var pcs=sessPieces(iso,end,mn)||[[end-mn,end]],ov=0;
+    pcs.forEach(function(p){ov+=Math.max(0,Math.min(b,p[1])-Math.max(a,p[0]));});
+    ov=Math.min(Math.round(ov),mn-1);
+    if(ov>0)out.push({k:L[0],r:r,ov:ov});
+  });});
+  return out;
+}
+function brkCutName(c){
+  var r=c.r,sub=subByKey(r.subj+r.level);
+  return (sub?shortLabel(sub):(r.subj||'Study'))+(c.k==='a'?' (paper)':'');
+}
+function brkAddSheet(iso,s0){
+  s0=Math.max(0,Math.min(1425,s0||0));
+  var LENS=[5,10,15,20,30,45,60];
+  var dl=parseD(iso).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  $('modal').innerHTML='<div class="scrim" id="scrimBA"><div class="sheet" role="dialog" aria-modal="true" aria-label="Add a break">'
+    +'<div class="sheet-h"><div><h3>Add a break</h3><p>'+esc(dl)+'</p></div>'+closeX('bCloseBA')+'</div>'
+    +'<div class="fgrid">'
+    +'<div><label for="fBaS">From</label><div class="markrow">'
+      +'<input type="time" id="fBaS" step="60" value="'+calClk(s0)+'">'
+      +'<span>to</span><input type="time" id="fBaE" step="60" value="'+calClk(Math.min(1439,s0+15))+'"></div></div>'
+    +'<div><label>How long</label><div class="lq-chips ev-lens" id="baLens"></div></div>'
+    +'<div class="hint" id="baCut"></div>'
+    +'</div>'
+    +'<div class="acts ev-acts"><button class="btn btn-p" id="bBaSave">Add break</button></div>'
+    +'</div></div>';
+  $('bCloseBA').onclick=closeSheet;
+  scrimClose('scrimBA');
+  function tm(id){var v=($(id).value||'').split(':'),x=parseInt(v[0],10),y=parseInt(v[1],10);
+    return (isNaN(x)||isNaN(y))?null:Math.max(0,Math.min(1440,x*60+y));}
+  function draw(){
+    var a=tm('fBaS'),b=tm('fBaE'),ok=a!==null&&b!==null&&b>a;
+    $('baLens').innerHTML=LENS.map(function(m){
+      return '<button type="button" class="lq-chip" data-balen="'+m+'" aria-pressed="'+(ok&&b-a===m)+'">'+esc(hm(m))+'</button>';}).join('');
+    var cs=ok?brkCuts(iso,a,b):[];
+    $('baCut').textContent=!ok?'End it after it starts.'
+      :cs.length?'Takes '+cs.map(function(c){return hm(c.ov)+' off '+brkCutName(c);}).join(', ')+' from your logged time.'
+      :'No logged study in that time, so your hours stay as they are.';
+    $('bBaSave').disabled=!ok;
+  }
+  draw();
+  $('fBaS').addEventListener('input',draw);$('fBaE').addEventListener('input',draw);
+  $('baLens').onclick=function(e){
+    var c=e.target.closest('[data-balen]'),a=tm('fBaS');if(!c||a===null)return;
+    $('fBaE').value=calClk(Math.min(1439,a+(+c.dataset.balen)));draw();};
+  $('bBaSave').onclick=async function(){
+    var a=tm('fBaS'),b=tm('fBaE');if(a===null||b===null||b<=a||this.disabled)return;
+    this.disabled=true;
+    var cs=brkCuts(iso,a,b),oldB=((S.cfg&&S.cfg.brks)||[]).slice(),olds=cs.map(function(c){return {k:c.k,r:Object.assign({},c.r)};});
+    closeSheet();
+    for(var i=0;i<cs.length;i++){
+      var n=Object.assign({},cs[i].r,{mins:Math.max(1,(cs[i].r.mins||0)-cs[i].ov)});
+      if(cs[i].k==='a')await putAttempt(n);else await putSession(n);
+    }
+    await brkSet(oldB.concat([{d:iso,s0:a,m:b-a}]).slice(-400));
+    var off=cs.reduce(function(t,c){return t+c.ov;},0);
+    toast('Break added '+calClk(a)+'\u2013'+calClk(b)+(off?' \u00b7 '+hm(off)+' taken off your study':''),{undo:async function(){
+      for(var j=0;j<olds.length;j++){if(olds[j].k==='a')await putAttempt(olds[j].r);else await putSession(olds[j].r);}
+      await brkSet(oldB);}});
   };
 }
 
