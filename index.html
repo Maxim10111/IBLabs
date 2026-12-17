@@ -202,6 +202,8 @@ body.rail-c .side{width:var(--rail-c)}
 .sbrand .nm{min-width:0;flex:1}
 .sbrand h1{font-family:var(--f-display);font-size:14.5px;font-weight:600;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbrand .tag{display:block;font-family:var(--f-data);font-size:10.5px;color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* build 205 (Maxim: "this part looks messy"): the name and tag line stop short of the sidebar toggle */
+body:not(.rail-c) .sbrand .nm{padding-right:14px}
 .cdcard{margin:15px 1px 0;width:calc(100% - 2px);border:1px solid var(--line);border-radius:var(--r-2);
   background:var(--surface-2);padding:10px 12px;display:flex;align-items:baseline;gap:9px;text-align:left;color:var(--fg)}
 .cdcard:hover{border-color:var(--line-2)}
@@ -2204,6 +2206,7 @@ table.adm{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .adm-b{display:grid;grid-template-columns:80px 1fr 44px;align-items:center;gap:10px;font-size:13px}
 .adm-b i{height:8px;border-radius:4px;background:var(--accent)}
 .adm-b b{text-align:right;font-weight:500}
+.adm-bars.feat .adm-b{grid-template-columns:150px 1fr 64px}
 .adm-lock{max-width:520px}
 body[data-skin="lab"] .adm-t,body[data-skin="lab"] .adm-wrap{border-radius:3px}
 .go-brk{border:0;background:none;padding:0;font:inherit;color:var(--fg-3);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px;transition:color var(--t-fast,.15s) ease}
@@ -2290,7 +2293,7 @@ body[data-skin="lab"] .adm-t,body[data-skin="lab"] .adm-wrap{border-radius:3px}
 .cell:not(.b1):not(.b2):not(.b3):not(.b4):not(.na):focus-visible{border-color:var(--accent);color:var(--fg)}
 .cell:active{transform:scale(.96)}
 .key{gap:8px;color:var(--fg-3)}
-.key>span{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;
+.key>span{display:inline-flex;align-items:center;white-space:nowrap;padding:4px 10px;border-radius:999px;
   background:var(--glass);border:1px solid var(--glass-line)}
 .key>span>i{margin-right:6px}
 .key .sc i{margin-right:0}
@@ -5165,7 +5168,13 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='204';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='205';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+/* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
+   small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
+   stays a plain counter, one per publish, for everything that compares builds
+   (bug reports, the Admin page, "don't ask again for this build"). */
+var VER='2.0.0';
+function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
                cond:'timed',near:4,redo:[14,28,56],basis:'hard',freq:'12',
@@ -5593,7 +5602,7 @@ async function saveCfg(){
 }
 async function putAttempt(a){
   var i=-1;for(var k=0;k<S.attempts.length;k++)if(S.attempts[k].id===a.id)i=k;
-  if(i>=0)S.attempts[i]=a;else S.attempts.push(a);
+  if(i>=0)S.attempts[i]=a;else{S.attempts.push(a);usageBump('papers');}
   lsSet();if(!S.db)return;
   try{await colAttempts().doc(a.id).set(a);await pushGroup();}catch(e){syncFail('attempt',e);}
 }
@@ -6840,7 +6849,7 @@ function colSess(){return S.uid?anchor().collection('sessions'):S.db.collection(
 async function putSession(r){
   if(typeof GC!=='undefined')setTimeout(gcPoke,0);
   var i=-1;for(var k=0;k<S.sessions.length;k++)if(S.sessions[k].id===r.id)i=k;
-  if(i>=0)S.sessions[i]=r;else S.sessions.push(r);
+  if(i>=0)S.sessions[i]=r;else{S.sessions.push(r);usageBump('sessions');}
   lsSet();if(!S.db)return;
   /* no pushGroup: hours are yours, the group row carries papers only */
   try{await colSess().doc(r.id).set(r);}catch(e){syncFail('session',e);}
@@ -6872,6 +6881,7 @@ function colEvents(){return S.uid?anchor().collection('events'):S.db.collection(
 async function putEvent(e){
   dgSnap(e);
   var i=-1;for(var k=0;k<S.events.length;k++)if(S.events[k].id===e.id)i=k;
+  if(i<0&&!(typeof GC!=='undefined'&&GC.busy))usageBump(e.kind==='brk'?'breakBlocks':'blocks');
   /* build 137: an edit never loses the block's Google link. The edit sheet
      builds a fresh record, and a block that forgot its gc was sent to Google
      again while the old event came back as a copy */
@@ -9819,7 +9829,9 @@ function redoList(all){
    with any session typed in after the fact. Nothing in here ever feeds the
    hours: `timeStats` reads sessions and attempts and nothing else, so a week
    of good intentions can never flatter a figure. */
-var CALSNAP=15;
+/* build 205 (Maxim: "drag with more accuracy, 5 min intervals"): drawing,
+   moving and stretching blocks and breaks snap to 5 minutes, not 15 */
+var CALSNAP=5;
 var CALDOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 var CALMON=['January','February','March','April','May','June','July','August',
             'September','October','November','December'];
@@ -12502,6 +12514,7 @@ function musResume(){
   musGo();musDraw();return true;
 }
 function musPlay(){
+  usageBump('music');
   var a=musAudio();
   if(!a.getAttribute('src')){if(!musResume())musNext();}else musGo();
 }
@@ -13221,7 +13234,7 @@ function aiTools(){
      execute:async function(a){
        var tx=String(a.text||'').trim().slice(0,1500);if(!tx)throw new Error('text is required');
        var k=a.kind==='bug'?'bug':'idea',rid='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-       var rec={id:rid,kind:k,at:Date.now(),note:tx,status:'open',via:'coach',build:BUILD,view:S.view||'',active:S.active||'',
+       var rec={id:rid,kind:k,at:Date.now(),note:tx,status:'open',via:'coach',build:BUILD,ver:VER,view:S.view||'',active:S.active||'',
          theme:prefs().theme||'',vw:window.innerWidth,vh:window.innerHeight,ua:navigator.userAgent.slice(0,200),
          sync:!!S.syncErr,timer:!!timer(),errs:BUGERR.slice(),shotErr:'sent by the coach'};
        await S.db.collection('bugs/'+S.uid+'/items').doc(rid).set(rec);
@@ -18328,7 +18341,7 @@ function openPrefs(tab){
   }
   $('modal').innerHTML='<div class="scrim" id="scrimP"><div class="sheet psheet" role="dialog" aria-modal="true" aria-label="Settings">'
     +'<button type="button" class="pclose" id="bCloseP" aria-label="Close settings" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'
-    +'<aside class="pside"><div class="psh"><h3>Settings</h3><p>yours alone · build '+BUILD+'</p></div>'
+    +'<aside class="pside"><div class="psh"><h3>Settings</h3><p>yours alone · version '+VER+'</p></div>'
     +'<div class="ptabs" role="tablist" aria-orientation="vertical" aria-label="Settings sections" id="pTabs">'
     +PREF_SECS.map(function(c){var on=(c[0]===PREF_TAB);
       return '<button type="button" class="ptab'+(on?' on':'')+'" role="tab" id="pt-'+c[0]+'" aria-selected="'+(on?'true':'false')
@@ -18494,7 +18507,7 @@ function openPrefs(tab){
       +'<button class="btn btn-sm btn-q" id="bDemoClear">Clear sample</button></div>'
       +'<div class="hint" id="demoHint"></div></div>'
     +'<div><label>Reset</label><div class="acts" style="margin-top:0"><button class="btn btn-q" id="bResetP">Reset to defaults</button></div>'
-      +'<div class="hint">Puts every setting on this sheet back to how it started. Your log, subjects and sessions are not touched. Changes here save to your account as you make them; build '+BUILD+'.</div></div>'
+      +'<div class="hint">Puts every setting on this sheet back to how it started. Your log, subjects and sessions are not touched. Changes here save to your account as you make them; '+verLbl()+'.</div></div>'
     +'</div></div>'
     +ppOpen('adv')+'</div></div>'
     +'<div class="acts"><button class="btn btn-p" id="bCloseP2">Done</button>'
@@ -18739,10 +18752,79 @@ function bugLib(){
   });
   return H2I;
 }
+/* build 205 (Maxim: Plan screenshots in bug reports "not consistent"). Two
+   things made the picture differ from the screen. 1) The copy is drawn
+   without scroll positions, so a scrolled box (Plan's sideways glide, its
+   hours) showed its start: two weeks back, from midnight. Each scrolled box is
+   put at 0 for the moment of the capture with its content shifted by the same
+   amount, and anything sticky inside it put back where it is pinned, so the
+   screen does not move and the copy matches it. Scroll events are held while
+   that happens so nothing redraws. 2) The copy had no web fonts, so every
+   line fell back to another face, wider, and wrapped. The Latin part of each
+   Google font is fetched once and handed to the capture. */
+var BUGSHOTON=false;
+window.addEventListener('scroll',function(e){if(BUGSHOTON)e.stopImmediatePropagation();},true);
+window.addEventListener('scrollend',function(e){if(BUGSHOTON)e.stopImmediatePropagation();},true);
+function bugFreeze(){
+  var all=document.body.querySelectorAll('*'),scs=[],i;
+  for(i=0;i<all.length;i++){var el=all[i];if(el.scrollLeft||el.scrollTop)scs.push(el);}
+  if(!scs.length)return function(){};
+  var tr=new Map(),saved=[];
+  function add(el,x,y){var v=tr.get(el)||[0,0];v[0]+=x;v[1]+=y;tr.set(el,v);}
+  function clips(el){var c=getComputedStyle(el);return c.overflowX!=='visible'||c.overflowY!=='visible';}
+  /* measure everything first, while the screen is as it was */
+  scs.forEach(function(sc){
+    var sl=sc.scrollLeft,st=sc.scrollTop,k;
+    for(k=0;k<sc.children.length;k++)add(sc.children[k],-sl,-st);
+    var inner=sc.querySelectorAll('*');
+    for(k=0;k<inner.length;k++){
+      var e=inner[k];if(getComputedStyle(e).position!=='sticky')continue;
+      var own=true;for(var p=e.parentNode;p&&p!==sc;p=p.parentNode)if(clips(p)){own=false;break;}
+      if(!own)continue;
+      var r1=e.getBoundingClientRect(),was=e.style.position;
+      e.style.position='static';var r2=e.getBoundingClientRect();e.style.position=was;
+      add(e,r1.left-r2.left,r1.top-r2.top);
+    }
+  });
+  tr.forEach(function(v,el){
+    var cur=getComputedStyle(el).translate,bx=0,by=0;
+    if(cur&&cur!=='none'){var m=cur.match(/-?[\d.]+/g)||[];bx=parseFloat(m[0])||0;by=parseFloat(m[1])||0;}
+    saved.push([el,el.style.translate]);
+    el.style.translate=(bx+v[0])+'px '+(by+v[1])+'px';
+  });
+  var pos=scs.map(function(sc){return [sc,sc.scrollLeft,sc.scrollTop];});
+  BUGSHOTON=true;
+  pos.forEach(function(p){p[0].scrollLeft=0;p[0].scrollTop=0;});
+  return function(){
+    saved.forEach(function(x){x[0].style.translate=x[1];});
+    pos.forEach(function(p){p[0].scrollLeft=p[1];p[0].scrollTop=p[2];});
+    setTimeout(function(){BUGSHOTON=false;},200);
+  };
+}
+var BUGFONT=null;
+function bugFonts(){
+  if(BUGFONT)return BUGFONT;
+  var hrefs=Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'),function(l){return l.href;})
+    .filter(function(h){return /^https:\/\/fonts\.googleapis\.com\//.test(h);});
+  BUGFONT=Promise.all(hrefs.map(function(h){
+    return fetch(h).then(function(r){return r.text();}).then(function(css){
+      var blocks=(css.match(/@font-face\s*\{[^}]*\}/g)||[]).filter(function(b){return /unicode-range:[^;]*U\+0000-00FF/i.test(b);});
+      return Promise.all(blocks.map(function(b){
+        var m=b.match(/url\(([^)]+)\)/);if(!m)return '';
+        return fetch(m[1].replace(/["']/g,'')).then(function(r){return r.blob();}).then(blobData)
+          .then(function(d){return d?b.replace(m[0],'url('+d+')'):'';});
+      }));
+    });
+  })).then(function(l){return [].concat.apply([],l).join('\n');})
+    .catch(function(){BUGFONT=null;return '';});
+  return BUGFONT;
+}
 /* the visible part of the page, at most 1400px wide, as a canvas. Open
    sheets and menus are in it (build 82): a bug inside one is the bug. */
 async function bugShot(){
   var lib=await bugLib();
+  var fonts='';
+  try{fonts=await Promise.race([bugFonts(),new Promise(function(ok){setTimeout(function(){ok('');},5000);})]);}catch(e){fonts='';}
   var w=window.innerWidth,h=window.innerHeight,y=window.scrollY||0,k=Math.min(1,1400/w);
   var bg=getComputedStyle(document.body).backgroundColor;
   /* the copy re-runs every entrance animation from its first frame, which is
@@ -18750,14 +18832,18 @@ async function bugShot(){
   var still=document.createElement('style');
   still.textContent='*,*::before,*::after{animation:none!important;transition:none!important}';
   document.head.appendChild(still);
+  var thaw=function(){};
   try{
-  var cv=await lib.toCanvas(document.documentElement,{
+  try{thaw=bugFreeze();}catch(e){thaw=function(){};}
+  var opt={
     width:w,height:h,canvasWidth:Math.round(w*k),canvasHeight:Math.round(h*k),pixelRatio:1,
-    skipFonts:true,backgroundColor:bg,cacheBust:false,
+    backgroundColor:bg,cacheBust:false,
     style:{transform:'translateY('+(-y)+'px)',transformOrigin:'top left'},
     filter:function(n){return !(n.id==='bugPill'||n.id==='toastHost');}
-  });
-  }finally{if(still.parentNode)still.parentNode.removeChild(still);}
+  };
+  if(fonts)opt.fontEmbedCSS=fonts;else opt.skipFonts=true;
+  var cv=await lib.toCanvas(document.documentElement,opt);
+  }finally{try{thaw();}catch(e){}if(still.parentNode)still.parentNode.removeChild(still);}
   return cv;
 }
 function cvBlob(cv){return new Promise(function(ok){cv.toBlob(function(b){ok(b);},'image/jpeg',0.78);});}
@@ -18849,7 +18935,7 @@ async function bugReport(kind){
     var b=this,lbl=b.textContent;b.disabled=true;b.textContent='Sending\u2026';
     var rid='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     var rec={id:rid,kind:kind,at:Date.now(),note:$('fBugTxt').value.trim().slice(0,1500),status:'open',
-      build:BUILD,view:S.view||'',active:S.active||'',theme:prefs().theme||'',
+      build:BUILD,ver:VER,view:S.view||'',active:S.active||'',theme:prefs().theme||'',
       vw:window.innerWidth,vh:window.innerHeight,ua:navigator.userAgent.slice(0,200),
       sync:!!S.syncErr,timer:!!timer(),errs:BUGERR.slice(),shotErr:err};
     var inc=$('fBugImg')&&$('fBugImg').checked;
@@ -18890,13 +18976,18 @@ function usageBump(k){
 }
 function usageSnap(){
   var d=U.doc,ts=hubOn()?timeStats():null,p=prefs();
-  d.build=BUILD;d.last=Date.now();
+  d.build=BUILD;d.ver=VER;d.last=Date.now();
   d.subjects=(S.cfg&&S.cfg.subjects||[]).length;
   d.sessions=S.sessions.length;d.attempts=S.attempts.length;d.events=S.events.length;
   d.tasks=tasksOn()?S.tasks.length:0;
   d.mins=ts?Math.round(ts.total):0;d.mins7=ts?Math.round(ts.week):0;
   d.theme=p.theme||'system';d.clock=p.clock||'open';
   d.f={hub:hubOn(),tasks:tasksOn(),pom:p.clock==='pom',lab:p.theme==='lab'};
+  /* build 205 (Maxim: "more detail about what features are being used") */
+  try{d.f.gcal=!!gcOn();}catch(e){}
+  try{d.f.todoist=!!tdOn();}catch(e){}
+  d.f.mocks=(S.cfg&&S.cfg.subjects||[]).some(function(x){return x&&x.mocks;});
+  d.f.mbar=typeof DK!=='undefined'&&!!DK.on;
 }
 function usageSoon(){
   U.dirty=true;if(U.t)return;
@@ -18970,7 +19061,7 @@ function admBugsHTML(nm){
       +'<div class="adm-bb"><div class="adm-bm"><span class="adm-k'+(idea?' idea':'')+'">'+(idea?'Idea':'Bug')+'</span>'
       +'<span>'+esc(who)+(b._uid===S.uid?' (you)':'')+'</span>'
       +'<span>'+(d?d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+calClk(d.getHours()*60+d.getMinutes()):'')+'</span>'
-      +'<span>'+esc(String(b.view||'?'))+' · build '+esc(String(b.build||'?'))+'</span>'
+      +'<span>'+esc(String(b.view||'?'))+' · '+(b.ver?'v'+esc(String(b.ver)):'build '+esc(String(b.build||'?')))+'</span>'
       +(b.via==='coach'?'<span>sent by the coach</span>':'')
       +((b.errs&&b.errs.length)?'<span class="adm-old">'+b.errs.length+' page error'+(b.errs.length===1?'':'s')+'</span>':'')
       +(fx?'<span class="adm-fx">fixed'+(b.fixedIn?' in '+esc(String(b.fixedIn)):'')+'</span>':'')+'</div>'
@@ -19006,6 +19097,33 @@ async function admHash(pw){
   var b=new TextEncoder().encode('iblabs-admin|'+(S.uid||'')+'|'+pw);
   var h=await crypto.subtle.digest('SHA-256',b);
   return Array.prototype.map.call(new Uint8Array(h),function(x){return ('0'+x.toString(16)).slice(-2);}).join('');
+}
+/* build 205 (Maxim: "a bit more detail about what features are being used"):
+   how often each thing was done, everyone added up, and how many accounts did
+   it at all; then which features are switched on. Counts only, as ever.
+   Most of these counters start at build 205, so older use is not in them. */
+var ADMFEAT=[['sessions','Sessions logged'],['papers','Papers logged'],['timers','Clocks started'],
+  ['blocks','Plan blocks made'],['breakBlocks','Breaks planned'],['breaks','Breaks taken'],
+  ['tasks','Tasks added'],['coach','Coach chats'],['music','Music played'],['exports','Files exported'],
+  ['bugs','Bugs reported'],['ideas','Ideas sent']];
+var ADMON=[['hub','Revision hub'],['tasks','Tasks'],['pom','Pomodoro clock'],['lab','Lab theme'],
+  ['gcal','Google Calendar sync'],['todoist','Todoist'],['mocks','Mock papers'],['mbar','Desktop app']];
+function admFeatHTML(rows){
+  var n=rows.length||1,fs=ADMFEAT.map(function(f){
+    var t=0,who=0;rows.forEach(function(r){var v=(r.c||{})[f[0]]||0;t+=v;if(v)who++;});return [f[1],t,who];
+  }).filter(function(x){return x[1];}).sort(function(a,b){return b[1]-a[1];});
+  var h='';
+  if(fs.length){
+    var mx=fs[0][1];
+    h+='<h3 class="adm-h">Which features get used <span class="adm-n">times done \u00b7 accounts</span></h3><div class="adm-bars feat">'
+      +fs.map(function(x){return '<div class="adm-b"><span>'+esc(x[0])+'</span><i style="width:'+Math.max(2,Math.round(x[1]/mx*100))+'%"></i>'
+        +'<b class="num">'+x[1]+' \u00b7 '+x[2]+'</b></div>';}).join('')+'</div>';
+  }
+  var on=ADMON.map(function(f){var c=0;rows.forEach(function(r){if(r.f&&r.f[f[0]])c++;});return [f[1],c];});
+  h+='<h3 class="adm-h">Switched on <span class="adm-n">accounts, of '+rows.length+'</span></h3><div class="adm-bars feat">'
+    +on.map(function(x){return '<div class="adm-b"><span>'+esc(x[0])+'</span><i style="width:'+Math.max(2,Math.round(x[1]/n*100))+'%"></i><b class="num">'+x[1]+'</b></div>';}).join('')+'</div>'
+    +'<div class="hint">Most counts start from version 2.0.0; the clocks, breaks, coach, bug and page counts go back further.</div>';
+  return h;
 }
 function viewAdmin(){
   setHead('Admin','','How each account uses the app. Only you can open this.');
@@ -19071,7 +19189,7 @@ function viewAdmin(){
     +'<div class="adm-tiles">'+tile(tot.acc,'accounts')+tile(tot.a7+' of '+tot.acc,'active this week')
     +tile(hm(tot.mins7),'studied this week, everyone')+tile(tot.sess,'sessions logged, everyone')+'</div>';
   h+='<div class="adm-wrap"><table class="adm"><thead><tr><th>Who</th><th>Last seen</th><th>Days this week</th>'
-    +'<th>Studied<br><small>this week \u00b7 all time</small></th><th>Sessions</th><th>Papers</th><th>Goes to</th><th>Build</th></tr></thead><tbody>';
+    +'<th>Studied<br><small>this week \u00b7 all time</small></th><th>Sessions</th><th>Papers</th><th>Goes to</th><th>Version</th></tr></thead><tbody>';
   rows.forEach(function(r){
     var c=r.c||{},vs=[];for(var k in c)if(k.indexOf('v_')===0)vs.push([k.slice(2),c[k]]);
     vs.sort(function(a,b){return b[1]-a[1];});
@@ -19081,12 +19199,13 @@ function viewAdmin(){
       +'<td class="num">'+esc(hm(r.mins7||0))+' \u00b7 '+esc(hm(r.mins||0))+'</td>'
       +'<td class="num">'+(r.sessions||0)+'</td><td class="num">'+(r.attempts||0)+'</td>'
       +'<td>'+(vs.length?vs.slice(0,2).map(function(v){return esc(v[0]);}).join(', '):'\u2014')+'</td>'
-      +'<td class="num'+(old?' adm-old':'')+'">'+esc(String(r.build||'?'))+'</td></tr>';
+      +'<td class="num'+(old?' adm-old':'')+'" title="build '+esc(String(r.build||'?'))+'">'+esc(r.ver?String(r.ver):String(r.build||'?'))+'</td></tr>';
   });
   h+='</tbody></table></div>';
   var pl=Object.keys(pages).map(function(k){return [k,pages[k]];}).sort(function(a,b){return b[1]-a[1];}),pm=pl.length?pl[0][1]:1;
   if(pl.length>1)h+='<h3 class="adm-h">Which pages get used</h3><div class="adm-bars">'
     +pl.map(function(x){return '<div class="adm-b"><span>'+esc(x[0])+'</span><i style="width:'+Math.max(2,Math.round(x[1]/pm*100))+'%"></i><b class="num">'+x[1]+'</b></div>';}).join('')+'</div>';
+  h+=admFeatHTML(rows);
   h+=admBugsHTML(nm);
   h+='<div class="hint" style="margin-top:14px">Someone appears here only after they open build 86 or later, '
     +'and their study totals include everything they logged before that.</div>'
@@ -19198,6 +19317,7 @@ function openData(){
 }
 async function saveFile(filename,data){
   if(!S.dl)return;
+  usageBump('exports');
   try{await S.dl.save({filename:filename,data:data});}catch(e){console.warn('save',e);}
 }
 function buildCSV(){
@@ -19467,6 +19587,7 @@ function tasksOn(){return prefs().tasks!=='off';}
 function colTasks(){return S.uid?anchor().collection('tasks'):S.db.collection('tasks');}
 async function putTask(t){
   var i=-1;for(var k=0;k<S.tasks.length;k++)if(S.tasks[k].id===t.id)i=k;
+  if(i<0&&!(typeof TD!=='undefined'&&TD.busy))usageBump('tasks');
   /* build 169: a deleted Todoist task that comes back (undo) is taken out of
      the delete queue, or added again as new, never read as "done there" */
   if(i<0&&t.td&&!TD.busy){var dq=tdCfg().del||[];
