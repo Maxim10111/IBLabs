@@ -206,7 +206,7 @@ body.rail-c .side{width:var(--rail-c)}
 body:not(.rail-c) .sbrand .nm{padding-right:14px}
 .cdcard{margin:15px 1px 0;width:calc(100% - 2px);border:1px solid var(--line);border-radius:var(--r-2);
   background:var(--surface-2);padding:10px 12px;display:flex;align-items:baseline;gap:9px;text-align:left;color:var(--fg)}
-.cdcard:hover{border-color:var(--line-2)}
+
 .cdcard b{font-family:var(--f-data);font-weight:300;font-size:25px;line-height:.95;letter-spacing:-.03em;color:var(--mark)}
 .cdcard span{font-size:11px;color:var(--fg-3);line-height:1.3;min-width:0}
 .navl{display:flex;flex-direction:column;gap:2px}
@@ -3507,14 +3507,14 @@ body .tkd .tkd-t::selection{background:color-mix(in srgb,var(--accent) 28%,trans
 /* focus rings ease in instead of snapping on */
 .btn:focus-visible,.nav-b:focus-visible,.seg-b:focus-visible,.dd-b:focus-visible,.icon-btn:focus-visible,.tchip:focus-visible,.tagb:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{animation:fvring var(--t-med) var(--ease)}
 /* press feedback on every control that has no press of its own */
-.seg-b:active,.dd-b:active,.tchip:active,.tagb:active,.lq-chip:active,.pnp-b:active,.railtog:active,.cdcard:active{transform:scale(.97)}
+.seg-b:active,.dd-b:active,.tchip:active,.tagb:active,.lq-chip:active,.pnp-b:active,.railtog:active{transform:scale(.97)}
 .nav-b:active{transform:scale(.985)}
 .lc:active{transform:translateY(0) scale(.992)}
 /* cards: lift also warms the border */
 .lc:hover{border-color:var(--line-2)}
 .lc{transition:background-color var(--t-fast) var(--ease),border-color var(--t-med) var(--ease),transform var(--t-med) var(--ease),box-shadow var(--t-med) var(--ease)}
 @media (prefers-reduced-motion:reduce){
-  .seg-b:active,.dd-b:active,.tchip:active,.tagb:active,.lq-chip:active,.pnp-b:active,.railtog:active,.cdcard:active,
+  .seg-b:active,.dd-b:active,.tchip:active,.tagb:active,.lq-chip:active,.pnp-b:active,.railtog:active,
   .nav-b:active,.lc:active{transform:none!important}
   .nav-b.on::before{animation:none}
   .btn:focus-visible,.nav-b:focus-visible,.seg-b:focus-visible,.dd-b:focus-visible,.icon-btn:focus-visible,.tchip:focus-visible,.tagb:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{animation:none}
@@ -3643,7 +3643,7 @@ body[data-skin="lab"] .lc,body[data-skin="lab"] .gwrap,body[data-skin="lab"] .pq
   -webkit-backdrop-filter:none;backdrop-filter:none}
 body[data-skin="lab"] .strip:hover,body[data-skin="lab"] .chart-card:hover,body[data-skin="lab"] .sm:hover,
 body[data-skin="lab"] .rows:hover,body[data-skin="lab"] .pick:hover,body[data-skin="lab"] .tmr:hover,
-body[data-skin="lab"] .week:hover,body[data-skin="lab"] .lc:hover,body[data-skin="lab"] .cdcard:hover{
+body[data-skin="lab"] .week:hover,body[data-skin="lab"] .lc:hover{
   border-color:rgba(59,229,157,.35)}
 body[data-skin="lab"] .tmr.live,body[data-skin="lab"] .focus.live{border-color:rgba(59,229,157,.55)}
 body[data-skin="lab"] [data-spot]::before{display:none}
@@ -4124,10 +4124,7 @@ body[data-skin="lab"] .btn-p:has(svg)::before{display:none}
   .dd-i{padding:11px 10px}
   .dd-m{max-width:calc(100vw - 24px)}
   /* the More sheet */
-  .phm .ph-cd{display:flex;align-items:baseline;gap:10px;width:100%;margin:12px 0 4px;padding:14px 16px;border-radius:14px;
-    border:1px solid var(--line);background:var(--surface-2);color:var(--fg);text-align:left}
-  .phm .ph-cd b{font-family:var(--f-data);font-weight:300;font-size:34px;line-height:.9;letter-spacing:-.03em;color:var(--mark)}
-  .phm .ph-cd span{font-size:13px;color:var(--fg-3);line-height:1.3}
+
   .phm .ph-gh{font-family:var(--f-data);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-3);margin:18px 4px 6px}
   .phm .ph-g{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);overflow:hidden}
   .phm .ph-r{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 14px;background:none;border:0;
@@ -4517,8 +4514,8 @@ body[data-skin="lab"] #app.nav-in .wkrow>.week{animation-name:labrise}
 .mock-view .ses{padding:4px 16px!important;vertical-align:top}
 .mock-view .mock-entry{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0}
 .mock-entry~.mock-entry{border-top:1px solid var(--glass-line)}
-.mock-view .mock-entry .cell{border-radius:11px;width:44px;height:36px;font:600 13px var(--f-data)}
-.mock-entry .rq-nm{overflow-wrap:anywhere;font:500 14px/1.4 var(--f-body);min-height:36px}
+.mock-view .mock-entry .cell{display:grid;place-items:center;border-radius:11px;width:44px;height:36px;font:600 13px var(--f-data)}
+.mock-entry .rq-nm{grid-column:1/3;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:12px;overflow-wrap:anywhere;font:500 14px/1.4 var(--f-body);min-height:36px}
 .mock-view .mk-links{padding:0 0 12px 56px}
 .mock-view .key{gap:6px 14px;margin:14px 0 24px}
 .mock-view .key>span{background:transparent;border:0;padding-inline:0}
@@ -4548,9 +4545,7 @@ body[data-skin="lab"] #app.nav-in .wkrow>.week{animation-name:labrise}
 /* Papers: the two counts that used to sit on Today */
 .pap-sum{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin:2px 0 14px;font-size:13px;color:var(--fg-3g)}
 .pap-sum b{font-family:var(--f-data);font-size:15px;font-weight:600;color:var(--fg);margin-right:3px}
-.ps-go{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:4px}
-.ps-go b{color:var(--crit)}
-.ps-go:hover{color:var(--fg)}
+
 
 @media(max-width:760px){
   #app .hero.hx{grid-template-columns:minmax(0,1fr);padding-top:18px}
@@ -4616,6 +4611,67 @@ body.bgx-still .bgx-glow,body.bgx-still .bgx-calm{animation-play-state:paused}
   #app .go-tile,#app .wkrow .week{transition:none}
   #app .wkrow .week:hover{transform:none}
 }
+/* Progress overview */
+#app .ux-over{display:grid;gap:14px}
+#app .ux-over>.pv-card,#app .ux-history{margin:0;border-radius:18px;min-width:0}
+#app .ux-top{display:grid;grid-template-columns:1fr 1fr 1.6fr;padding:22px 0;background:linear-gradient(105deg,var(--accent-soft),transparent 55%),var(--s-e1)}
+.ux-top>div{display:grid;align-content:start;gap:6px;padding:0 24px;overflow-wrap:anywhere}
+.ux-top>div+div{border-left:1px solid var(--glass-line)}
+.ux-top span{font:600 11px var(--f-display);text-transform:uppercase;letter-spacing:.09em;color:var(--fg-2)}
+.ux-top strong{font:600 30px/1.15 var(--f-display);letter-spacing:-.04em}
+.ux-top>div:last-child strong{font-size:20px;letter-spacing:-.02em;color:var(--accent)}
+.ux-top small,.ux-fold summary small,.ux-key small{font:400 12px var(--f-body);color:var(--fg-3g)}
+#app details.ux-fold{padding:0}
+.ux-fold summary{display:flex;align-items:center;gap:14px;list-style:none;cursor:pointer;padding:20px 24px;font:600 17px var(--f-display)}
+.ux-fold summary::-webkit-details-marker{display:none}
+.ux-fold summary small{margin-left:auto;white-space:nowrap}
+.ux-fold summary:after{content:"";width:7px;height:7px;border:solid var(--fg-3);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);flex:none}
+.ux-fold[open] summary:after{transform:rotate(225deg)}
+.ux-fold[open] summary,.ux-fold summary:hover{color:var(--accent)}
+.ux-fold[open] summary{border-bottom:1px solid var(--glass-line)}
+#app .ux-fold .pq{border:0;background:transparent;box-shadow:none;margin:0;border-radius:0}
+.ux-fold>.pq:only-of-type .pq-q{display:none}
+.ux-fold .pq-tp>div{grid-template-columns:minmax(0,42%) 1fr 40px}
+#gradeHistory{min-width:0}
+#app .ux-history{padding:24px}
+#gradeHistory:not(.ux-over>*){margin-bottom:20px}
+.ux-history h3{font:600 20px var(--f-display);letter-spacing:-.03em;margin:0 0 5px}
+.ux-chart,.ux-dates,.ux-scale{display:flex;justify-content:space-between;color:var(--fg-3g);font:500 11px var(--f-data)}
+.ux-chart{margin:28px 8px 12px 0;gap:12px}
+.ux-scale{flex-direction:column;text-align:right;width:20px;margin:-6px 0}
+.ux-plot{flex:1;position:relative;height:clamp(180px,17vw,240px);cursor:crosshair;touch-action:pan-y;background:linear-gradient(var(--glass-line) 1px,transparent 1px) 0 0/100% 50%;border-bottom:1px solid var(--glass-line)}
+.ux-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ux-end,.ux-rule:after{position:absolute;border-radius:50%;width:6px;height:6px;transform:translate(-50%,-50%)}
+.ux-rule{position:absolute;inset-block:0;border-left:1px dashed var(--fg-3);pointer-events:none}
+.ux-rule:after{content:"";top:var(--y);width:10px;height:10px;background:var(--h);border:2px solid var(--surface);box-shadow:0 0 12px var(--h)}
+.ux-plot output{position:absolute;pointer-events:none;background:var(--surface);color:var(--fg-2);border:1px solid var(--line-2);border-radius:12px;padding:9px 13px;font:12px/1.6 var(--f-body);box-shadow:var(--e1);max-width:100%;overflow-wrap:anywhere}
+.ux-plot output b{font:600 14px var(--f-display);color:var(--fg)}
+.ux-dates{margin:0 6px 20px 32px}
+.ux-dates span:only-child{margin:auto}
+.ux-key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ux-key button{cursor:pointer;display:grid;grid-template-columns:8px 1fr auto;gap:2px 9px;align-items:center;padding:11px 14px;border-radius:14px;background:color-mix(in srgb,var(--h) 5%,transparent);border:1px solid color-mix(in srgb,var(--h) 23%,var(--glass-line));color:var(--fg);font:500 13px var(--f-body);text-align:left;overflow-wrap:anywhere}
+.ux-key button:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--h)}
+.ux-key b{grid-area:1/3/3/4;font:600 22px var(--f-display)}
+.ux-key small{grid-column:2}
+.ux-key button[aria-pressed=false]{opacity:.58;background:transparent;border-color:var(--glass-line)}
+.ux-key button:hover{border-color:var(--h)}
+@media(prefers-reduced-motion:no-preference){.ux-key button{transition:background .15s,border-color .15s}}
+@media(max-width:960px){.ux-key{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){
+  #app .ux-top{grid-template-columns:1fr 1fr;padding:17px 0}
+  .ux-top>div{padding:0 16px}
+  .ux-top>div:last-child{grid-column:1/-1;border:0;margin-top:16px}
+  .ux-top strong{font-size:24px}
+  #app .ux-history{padding:18px 15px}
+  .ux-fold summary{padding:18px 15px;font-size:15px;justify-content:space-between}
+  .ux-fold summary small{display:none}
+  .ux-fold .pq-tp>div{grid-template-columns:1fr 40px}
+  .ux-fold .pq-tp .bar{display:none}
+  .ux-key button{padding:10px;grid-template-columns:8px 1fr;grid-template-rows:1fr auto auto;gap:4px 7px;font-size:12px}
+  .ux-key b{grid-area:2/1/3/3;font-size:20px}
+  .ux-key small{grid-column:1/-1;font-size:11px}
+}
+
 </style>
 
 <div class="aura" aria-hidden="true"><i></i><i></i><i></i><b class="bgx-glow"></b><b class="bgx-calm"></b><b class="bgx-lens"></b></div>
@@ -4628,7 +4684,7 @@ body.bgx-still .bgx-glow,body.bgx-still .bgx-calm{animation-play-state:paused}
     <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 015.5 4H10a2 2 0 012 2 2 2 0 012-2h4.5A1.5 1.5 0 0120 5.5v12a1.5 1.5 0 01-1.5 1.5H14a2 2 0 00-2 2 2 2 0 00-2-2H5.5A1.5 1.5 0 014 17.5z"/><path d="M12 6v14"/></svg></span>
     <span class="nm"><h1 id="bankName">IB Labs</h1><span class="tag" id="brandTag">IB past papers</span></span>
   </div>
-  <button class="cdcard" id="cdBox" title="Change your exam session"><b id="cdDays">—</b><span id="cdLbl">days left</span></button>
+  <div class="cdcard"><b id="cdDays">—</b><span id="cdLbl">days left</span></div>
   <div class="navh" id="navHead">Revision</div>
   <nav class="navl" id="nav"></nav>
   <div class="sfoot" id="sfoot"></div>
@@ -5528,12 +5584,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='212';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='213';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.2.1';
+var VER='2.3.0';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -7251,13 +7307,12 @@ function gradeDecimal(m,pct){
   }
   return 8;
 }
-function gradeBadge(sub,mocks){
+function gradeModel(sub){
   if(!sub||!IB_LIMITS[sub.key+sub.level])return '';
   if((sub.key==='langb'||sub.key==='langab')&&!/french|fran[cç]ais/i.test(subjLabel(sub)))return '';
   var hl=sub.level==='HL',weights={aa:hl?[30,30,20]:[40,40],econ:hl?[20,30,30]:[30,40],
     bio:[36,44,hl?24:20],phys:[36,44,hl?24:20],englit:hl?[35,25]:[35,35],
     englanglit:hl?[35,25]:[35,35],langb:[25,50],langab:[25,50]}[sub.key];
-  var now=parseD(todayISO());
   /* build 210 (Maxim): every subject with marked work gets an estimate.
      Past papers first (old-syllabus ones too: they have real boundaries),
      then mocks, then scored practice sessions, each against rough averaged
@@ -7273,21 +7328,30 @@ function gradeBadge(sub,mocks){
     });
     return Object.keys(by).map(function(k){return by[k];});
   }
-  function practice(){
+  function practice(now,until){
     var lim=gradeLimits({subj:sub.key,level:sub.level,year:now.getFullYear(),ses:'',tz:'',pn:'',mock:true});
     if(!lim)return [];
     return S.sessions.filter(function(r){
-      return r.subj===sub.key&&r.level===sub.level&&!r.demo&&r.score&&+r.score.total>0&&isFinite(+r.score.raw)&&r.date;
+      return r.subj===sub.key&&r.level===sub.level&&!r.demo&&r.score&&+r.score.total>0&&isFinite(+r.score.raw)&&r.date&&(!until||r.date<=until);
     }).map(function(r){
       return {a:{raw:+r.score.raw,total:+r.score.total,date:r.date},p:{pn:'',mock:true,subj:sub.key,year:now.getFullYear()},lim:lim};
     });
   }
-  var list=sittings(mocks),src=mocks?'mocks':'papers';
-  if(!list.length&&!mocks){list=sittings(true);src='mocks';}
-  if(!list.length&&!mocks){list=practice();src='practice';}
+  var papers=sittings(false),mocks=sittings(true);
+  function at(until,mockOnly){
+    function available(it){return !until||(it.a.date&&it.a.date<=until);}
+    var now=parseD(until||todayISO()),src=mockOnly?'mocks':'papers';
+    var list=(mockOnly?mocks:papers).filter(available);
+    if(!list.length&&!mockOnly){list=mocks.filter(available);src='mocks';}
+    if(!list.length&&!mockOnly){list=practice(now,until);src='practice';}
+    return gradeScore(list,src,now,weights,hl);
+  }
+  return {at:at,papers:papers,mocks:mocks};
+}
+function gradeScore(list,src,now,weights,hl){
   var groups={},n=0,nA=0;
   list.forEach(function(it){
-    var a=it.a,p=it.p,lim=it.lim||gradeLimits(p);if(!lim)return;
+    var a=it.a,p=it.p,lim=it.lim||(it.lim=gradeLimits(p));if(!lim)return;
     var m=lim.marks,age=days(parseD(a.date),now),w=Math.pow(0.5,Math.max(0,age||0)/60);
     var component=weights[p.pn-1];
     if(!p.mock&&(p.subj==='bio'||p.subj==='phys')&&p.year<2025)component=[20,hl?36:40,hl?24:20][p.pn-1];
@@ -7305,11 +7369,17 @@ function gradeBadge(sub,mocks){
   });
   /* approx only when most of the weighted estimate rests on approximate boundaries */
   var approx=aShare/total>0.5;
+  return {score:(sum/total).toFixed(1),approx:approx,src:src,n:n,nA:nA};
+}
+function gradeBadge(sub,mocks){
+  var model=gradeModel(sub),value=model&&model.at('',mocks);
+  if(!value)return '';
+  var src=value.src,n=value.n,nA=value.nA,approx=value.approx;
   var what=src==='papers'?'past papers':src==='mocks'?'mocks':'scored practice sessions';
   var tip=n+' '+what+(src==='practice'?'':', first sittings only')+'. Weighted by paper and recency (60-day half-life). Only attempted components count. No coursework.'
     +(src!=='papers'&&!mocks?' No past papers marked yet, so this uses your '+what+' against averaged boundaries.':'')
     +(nA&&src==='papers'?' '+nA+' of '+n+' use approximate boundaries (no per-paper boundaries for that session).':'');
-  var score=(sum/total).toFixed(1),fill=score==='8.0'?100:Number(score.slice(-1))*10;
+  var score=value.score,fill=score==='8.0'?100:Number(score.slice(-1))*10;
   var from=!mocks&&src!=='papers'?' <small>from '+(src==='mocks'?'mocks':'practice')+'</small>':'';
   return '<span class="grade-read" title="'+esc(tip)+'" style="--h:'+subjHue(sub.key+sub.level)+';--fill:'+fill+'%">'
     +'<span class="grade-label">'+(mocks?'Mock estimate':'Estimate')+(from||(approx?' <small>approx</small>':''))+'</span>'
@@ -10517,9 +10587,6 @@ function phInit(){
     var br=document.createElement('span');br.className='ph-brand';
     br.innerHTML='<span class="logo">'+document.querySelector('.sbrand .logo').innerHTML+'</span>';
     mt.insertBefore(br,mt.firstChild);
-    var d=$('mDays');
-    if(d){d.setAttribute('role','button');d.setAttribute('tabindex','0');d.title='Change your exam session';
-      d.onclick=function(){openSetup(false);wizGo(2);};}
   }
   var tb=document.createElement('nav');tb.className='tabbar';tb.id='tabbar';tb.hidden=true;
   tb.setAttribute('aria-label','Pages');
@@ -10540,6 +10607,13 @@ function phScroll(){
   document.body.classList.toggle('ph-sc',(window.pageYOffset||0)>Math.max(4,lim));
 }
 var PH_MAIN=['today','plan','papers','progress'];
+function navPage(v){
+  if(v==='progress'){
+    S.pmode2=hubOn()?'overview':'charts';
+    if(!hubOn())S.allSubjects=true;
+  }
+  S.view=v;window.scrollTo(0,0);render();
+}
 function phTabs(all){
   phInit();
   var tb=$('tabbar');if(!tb)return;
@@ -10568,8 +10642,10 @@ function phTabs(all){
       var v=b.getAttribute('data-tv');
       if(v==='more'){phMore(rest);return;}
       closeSheet();
-      if(S.view===v){window.scrollTo({top:0,behavior:reduceMotion()?'auto':'smooth'});return;}
-      S.view=v;window.scrollTo(0,0);render();
+      if(S.view===v&&!(v==='progress'&&S.pmode2!==(hubOn()?'overview':'charts'))){
+        window.scrollTo({top:0,behavior:reduceMotion()?'auto':'smooth'});return;
+      }
+      navPage(v);
     };
   });
   var h=$('pheadWrap');
@@ -10579,13 +10655,11 @@ function phTabs(all){
   phScroll();
 }
 function phMore(rest){
-  var c=S.cfg,d=days(parseD(todayISO()),examDate(c.examYear,c.examSes));
   function row(id,icn,label,on){
     return '<button class="ph-r'+(on?' on':'')+'" id="'+id+'">'+ic(icn)+'<span class="nm">'+label+'</span>'+chev('ar')+'</button>';
   }
   $('modal').innerHTML='<div class="scrim" id="scrimPM"><div class="sheet phm" role="dialog" aria-label="More">'
     +'<div class="sheet-h"><div><h3>More</h3></div><button class="btn btn-q btn-sm" id="bPMx">Done</button></div>'
-    +'<button class="ph-cd" id="phCd"><b>'+(d>0?d:0)+'</b><span>days to '+esc(sesName(c.examSes)+' '+c.examYear)+'<br>Tap to change your session</span></button>'
     +(rest.length?'<div class="ph-gh">Pages</div><div class="ph-g">'
       +rest.map(function(v){return row('phV_'+v[0],v[2],esc(v[1]),S.view===v[0]);}).join('')+'</div>':'')
     +'<div class="ph-gh">Settings</div><div class="ph-g">'
@@ -10600,9 +10674,8 @@ function phMore(rest){
     +'</div></div>';
   scrimClose('scrimPM');
   $('bPMx').onclick=closeSheet;
-  $('phCd').onclick=function(){closeSheet();openSetup(false);wizGo(2);};
   rest.forEach(function(v){
-    $('phV_'+v[0]).onclick=function(){closeSheet();S.view=v[0];window.scrollTo(0,0);render();};
+    $('phV_'+v[0]).onclick=function(){closeSheet();navPage(v[0]);};
   });
   $('phSetup').onclick=function(){closeSheet();openSetup(false);};
   $('phPrefs').onclick=function(){closeSheet();openPrefs();};
@@ -10702,7 +10775,7 @@ function renderSide(all){
   if(nv._h!==navH){
     nv._h=navH;nv.innerHTML=navH;
     Array.prototype.forEach.call(nv.querySelectorAll('[data-v]'),function(b){
-      b.onclick=function(){S.view=b.getAttribute('data-v');closeNav();window.scrollTo(0,0);render();};
+      b.onclick=function(){closeNav();navPage(b.getAttribute('data-v'));};
     });
   }
   Array.prototype.forEach.call(nv.querySelectorAll('[data-v]'),function(b){
@@ -10736,7 +10809,6 @@ function renderSide(all){
   if($('bGroup'))$('bGroup').onclick=function(){closeDD();closeNav();S.view='group';window.scrollTo(0,0);render();};
   if($('bBug'))$('bBug').onclick=function(){closeDD();closeNav();bugArm();};
   if($('bRestore'))$('bRestore').onclick=function(){closeDD();closeNav();openRestore();};
-  $('cdBox').onclick=function(){closeNav();openSetup(false);};
 }
 
 /* ---------- dropdowns ---------- */
@@ -11528,7 +11600,7 @@ function viewToday(all){
        next Monday. The "time for you" figure in the strip stays every day. */
     if(!mw.mins&&!meAhead&&ts.week>=120&&balNudgeDay())
       h+='<div class="bal-nudge"><i aria-hidden="true"></i><span>You\u2019ve studied <b>'+esc(hm(ts.week))+'</b> this week and planned nothing for yourself. '
-        +'Exercise, sport and rest help the revision stick.</span><button class="btn btn-sm" data-meplan>Plan time for me</button>'
+        +'Exercise, sport and rest help the revision stick.</span>'
         +'<button type="button" class="bal-x" data-baldis aria-label="Hide until next week" title="Hide until next week">\u00d7</button></div>';
   }
 
@@ -12041,7 +12113,7 @@ function calBlocks(iso,all){
         t:'✓ '+ttl,
         m:((at===null)?'':calClk(at)+'–'+calClk(at+ml)+' · ')+hm(mn)+' · '+sessMethod(r),
         tip:tip+(at===null?'':' ('+calClk(at)+')')+'. Planned: '+evTitle(po)+', '+pTxt.slice(8)
-          +'. Shift-click to edit the plan.'};
+          +'. Open session to edit the plan.'};
       var ppc=(at===null)?null:sessPieces(iso,at+ml,ml);
       if(ppc)calSplit(timed,pb,ppc,mn);else timed.push(pb);
       cUsed[po.id]=true;
@@ -12716,8 +12788,7 @@ function calWire(days,all,built){
     b.onclick=function(e){
       e.stopPropagation();
       var pv=b.getAttribute('data-evp');
-      if(e.shiftKey&&pv&&evById(pv)){evSheet(null,pv);return;}
-      studySheet(null,b.getAttribute('data-sess'));
+      studySheet({linkedPlan:pv},b.getAttribute('data-sess'));
     };
   });
   Array.prototype.forEach.call(root.querySelectorAll('[data-pap]'),function(b){
@@ -13653,7 +13724,7 @@ async function mocksToggle(sk,on){
     var o=Object.assign({},x);if(o.key+o.level===sk){if(on)o.mocks=true;else delete o.mocks;}return o;})});
   await saveCfg();
 }
-function paperGridCell(p){
+function paperGridCell(p,label){
   var as=attemptsFor(p.id),b=bestOf(as),cls='cell',ttl=paperName(p);
   if(p.na){cls+=' na';ttl+=' — '+p.na;}
   else if(b){
@@ -13667,9 +13738,11 @@ function paperGridCell(p){
   if(p.legacy)cls+=' legacy';
   var ex=excFor(p),exAll=ex.q.concat(ex.soft);
   if(exAll.length)ttl+=' — skip Q'+exAll.join(', Q');
-  return '<button class="'+cls+'" data-pid="'+esc(p.id)+'" title="'+esc(ttl)+'">'+(p.pn?'P'+esc(p.pn):'Mock')
+  var content=(p.pn?'P'+esc(p.pn):'Mock')
     +(redoDue(as,p)?'<span class="rd"></span>':'')
-    +(exAll.length?'<span class="ex"></span>':'')+'</button>';
+    +(exAll.length?'<span class="ex"></span>':'');
+  if(label)content='<span class="'+cls+'">'+content+'</span><span>'+esc(label)+'</span>';
+  return '<button class="'+(label?'rq-nm':cls)+'" data-pid="'+esc(p.id)+'" title="'+esc(ttl)+'">'+content+'</button>';
 }
 function paperGridKey(mock){
   return '<div class="key">'
@@ -13717,9 +13790,7 @@ function viewMocks(sub){
         h+='<td class="ses" data-source="'+esc(MOCK_SRC[src]||'Mock')+'">'+(group.length?'':'—');
         group.forEach(function(p){
           var links=mockLinks(p);
-          h+='<div class="cells mock-entry">'+paperGridCell(p)
-            +'<button class="rq-nm" data-pid="'+esc(p.id)+'">'+esc(p.name)
-            +(papPend(p.id)?' · waiting for mark':'')+'</button>'
+          h+='<div class="cells mock-entry">'+paperGridCell(p,p.name+(papPend(p.id)?' · waiting for mark':''))
             +'<button class="btn btn-sm btn-q" data-mked="'+esc(p.id)+'">Edit</button></div>'
             +(links.indexOf('<a ')>=0?links.replace('class="srcline"','class="mk-links"'):'');
         });
@@ -13900,7 +13971,7 @@ function viewPapers(all){
   S.attempts.forEach(function(a){if(psIds[a.paperId])psSat[a.paperId]=1;});
   var psLeft=Object.keys(psIds).length-Object.keys(psSat).length;
   var pSum='<div class="pap-sum">'+gradeBadge(sub,false)+'<span class="ps-f"><b>'+psLeft+'</b> paper'+(psLeft===1?'':'s')+' still unsat across your subjects</span>'
-    +(REDO_ON&&nRedo?'<button type="button" class="ps-f ps-go" id="bPsRedo" title="Open the redo queue"><b>'+nRedo+'</b> due another go</button>':'')+'</div>';
+    +'</div>';
   $('app').innerHTML=timerCard()
     +pSum
     +(pPend.length?'<section class="sec"><div class="infobox" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
@@ -13916,7 +13987,7 @@ function viewPapers(all){
     +(mode==='table'?'':paperGridKey(false))
     +'</section>';
   S.gridTable=(mode==='table');
-  if($('bPsRedo'))$('bPsRedo').onclick=function(){S.pmode='redo';window.scrollTo(0,0);render();};
+
   Array.prototype.forEach.call($('app').querySelectorAll('[data-pmark]'),function(b){
     b.onclick=function(){openLog(b.getAttribute('data-pmark'),'new');};});
   wireTimer($('app'));
@@ -15434,6 +15505,109 @@ function aiFacts(){
 
   AI.facts=fa.join('\n').slice(0,7500);aiLoad(today+'|coach');
 }
+/* Grade snapshots. Between results every weight decays by the same factor,
+   which cancels on normalisation. Include January for practice boundaries. */
+function gradeSeries(sub,from,end){
+  var model=gradeModel(sub);if(!model)return [];
+  var dates=new Set([end]);
+  if(from)dates.add(from);
+  function add(d){if(d&&d<=end&&(!from||d>=from))dates.add(d);}
+  model.papers.concat(model.mocks).forEach(function(it){add(it.a.date);});
+  var first='';
+  S.sessions.forEach(function(r){
+    if(r.subj!==sub.key||r.level!==sub.level||r.demo||!r.date||!r.score||!(r.score.total>0)||!isFinite(+r.score.raw))return;
+    add(r.date);
+    if(!first||r.date<first)first=r.date;
+  });
+  if(first)for(var y=+first.slice(0,4)+1;y<=+end.slice(0,4);y++)add(y+'-01-01');
+  var out=[];
+  Array.from(dates).sort().forEach(function(d){
+    var v=model.at(d),prev=out[out.length-1];
+    if(!v||d!==end&&prev&&v.src===prev.src&&v.n===prev.n&&v.score===prev.score&&v.approx===prev.approx)return;
+    out.push({date:d,value:+v.score,source:v.src,approx:v.approx});
+  });
+  return out;
+}
+function gradeHistory(subs){
+  var host=$('gradeHistory'),from=rangeFrom(),end=rangeEnd(),start=from||end,series=[],low=8,high=1;
+  subs.forEach(function(sub){
+    var points=gradeSeries(sub,from,end);
+    if(!points.length)return;
+    if(points[0].date<start)start=points[0].date;
+    points.forEach(function(p){low=Math.min(low,p.value);high=Math.max(high,p.value);});
+    series.push({name:cardLabel(sub)+' '+sub.level,hue:subjHue(sub.key+sub.level),points:points,on:true});
+  });
+  var title='<section class="pv-card ux-history"><h3>Estimate over time</h3>';
+  if(!series.length){
+    host.innerHTML=title+'<p class="pq-sub">No estimate by '+esc(dmy(end))+'. Log a marked paper, mock or scored practice to get started.</p></section>';
+    return;
+  }
+  low=Math.max(1,Math.min(6,Math.floor(low-.15)));
+  high=Math.min(8,Math.max(low+2,Math.ceil(high+.15)));
+  var span=days(parseD(start),parseD(end)),lines='',areas='',key='';
+  function x(d){return span?1000*days(parseD(start),parseD(d))/span:500;}
+  function y(v){return 200*(high-v)/(high-low);}
+  function source(p){return (p.approx?'approx · ':'')+p.source;}
+  series.forEach(function(s,i){
+    var last=s.points[s.points.length-1],id='estFill'+i;
+    var path=monoPath(s.points.map(function(p){return [x(p.date),y(p.value)];}));
+    areas+='<linearGradient id="'+id+'" x2="0" y2="100%"><stop stop-color="'+s.hue+'" stop-opacity=".13"/><stop offset="1" stop-color="'+s.hue+'" stop-opacity="0"/></linearGradient>'
+      +'<path class="ux-area" d="'+path+' V200 H'+x(s.points[0].date)+'Z" fill="url(#'+id+')"/>';
+    lines+='<path class="ux-line" d="'+path+'" vector-effect="non-scaling-stroke" stroke="'+s.hue+'" fill="none" stroke-width="2"/>';
+    key+='<button type="button" aria-pressed="true" style="--h:'+s.hue+'"><span>'+esc(s.name)+'</span><b>'+last.value.toFixed(1)+'</b><small>'+source(last)+'</small></button>';
+  });
+  host.innerHTML=title+'<p class="pq-sub">First marked sittings · 60-day half-life. Mocks or scored practice fill in until your first marked paper.</p>'
+    +'<div class="ux-chart"><div class="ux-scale"><span>'+high+'</span><span>'+((high+low)/2)+'</span><span>'+low+'</span></div>'
+    +'<div class="ux-plot"><svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Subject grade estimates through '+esc(dmy(end))+'">'
+    +areas+lines+'</svg><i class="ux-rule" hidden></i><output hidden></output></div></div>'
+    +'<div class="ux-dates">'+(span?'<span>'+esc(dmy(start))+'</span>':'')+'<span>'+esc(dmy(end))+'</span></div>'
+    +'<div class="ux-key">'+key+'</div></section>';
+  var plot=host.querySelector('.ux-plot'),tip=plot.querySelector('output'),rule=plot.querySelector('.ux-rule');
+  var buttons=host.querySelectorAll('button'),paths=plot.querySelectorAll('.ux-line'),fills=plot.querySelectorAll('.ux-area');
+  function hide(){tip.hidden=rule.hidden=true;}
+  function inspect(i,p){
+    var s=series[i],pos=x(p.date)/10;
+    tip.hidden=rule.hidden=false;
+    rule.style.left=pos+'%';rule.style.setProperty('--h',s.hue);rule.style.setProperty('--y',y(p.value)/2+'%');
+    tip.innerHTML='<b>'+esc(s.name)+' · '+p.value.toFixed(1)+'</b><br>'+esc(dmy(p.date))+' · '+source(p);
+    tip.style.left=Math.max(0,Math.min(plot.clientWidth-tip.offsetWidth,pos*plot.clientWidth/100-tip.offsetWidth/2))+'px';
+    tip.style.top=y(p.value)>100?'4px':'auto';tip.style.bottom=y(p.value)>100?'auto':'4px';
+  }
+  series.forEach(function(s,i){
+    var point=s.points[s.points.length-1],dot=document.createElement('i');
+    dot.className='ux-end';dot.style.cssText='left:'+x(end)/10+'%;top:'+y(point.value)/2+'%;background:'+s.hue;
+    plot.appendChild(dot);
+    var b=buttons[i];
+    b.onclick=function(){
+      hide();s.on=!s.on;b.setAttribute('aria-pressed',String(s.on));
+      paths[i].style.display=fills[i].style.display=s.on?'':'none';dot.hidden=!s.on;
+    };
+    var at=s.points.length-1;
+    b.onfocus=function(){if(s.on)inspect(i,s.points[at]);};
+    b.onblur=hide;
+    b.setAttribute('aria-description','Use left and right arrows to read estimates.');
+    b.onkeydown=function(e){
+      if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      e.preventDefault();e.stopPropagation();if(!s.on)return;
+      at=Math.max(0,Math.min(s.points.length-1,at+(e.key==='ArrowLeft'?-1:1)));
+      inspect(i,s.points[at]);
+    };
+  });
+  plot.onpointerdown=plot.onpointermove=function(e){
+    var rect=plot.getBoundingClientRect(),best=Infinity,index,point;
+    series.forEach(function(s,i){
+      if(!s.on)return;
+      s.points.forEach(function(p){
+        var d=Math.hypot(e.clientX-rect.left-x(p.date)*rect.width/1000,e.clientY-rect.top-y(p.value)*rect.height/200);
+        if(d<best){best=d;index=i;point=p;}
+      });
+    });
+    if(point)inspect(index,point);
+  };
+  plot.onpointercancel=hide;
+  plot.onpointerleave=function(e){if(e.pointerType!=='touch')hide();};
+}
+
 function viewOverview(all){
   var rf=rangeFrom(),rt=rangeTo(),rp=rangePrev(),nD=rangeDays(),today=todayISO(),subs=S.cfg.subjects||[],
       anchor=rangeEnd(),past=rangeOff()>0;
@@ -15638,7 +15812,7 @@ function viewOverview(all){
         'Each dot is a marked paper, the line its trend'+(mixed?', allowing for paper type':'')+'.'+(nD?' Hours studied '+esc(rangeIn())+'.':' Hours are all time.')+(thin?' Under 5 papers a line can still swing.':''),'',
         '<div class="pq-tr">'+rows
         +'<div class="xl"><span></span><span><span>'+esc(dm(t0))+'</span><span>'+(tE===today?'today':esc(dm(tE)))+'</span></span><span></span></div></div>'
-        +'<div class="pq-act">'+(dns.length?'<button class="btn btn-sm btn-p" data-pqgo="'+esc(dns[0].x.sk)+'">Start '+esc(shortLabel(dns[0].x.s))+'</button>':'')
+        +'<div class="pq-act">'
         +'<span>tap a subject to open it'+(few.length?' · not enough papers yet: '+few.map(function(f){return esc(nmOf(f.x.s))+' ('+f.n+' of '+TMIN+')';}).join(', '):'')+'</span></div>');
     }
   }
@@ -15732,7 +15906,6 @@ function viewOverview(all){
     sj=sj.filter(function(r){return r.t;});
     var noneP=[];
     sj.sort(function(a,b){var ca=a.t?a.t.ch:999,cb=b.t?b.t.ch:999;return ca-cb;});
-    var dnSub=Object.keys(trBy).map(function(k){return trBy[k];}).filter(function(t){return t.dir<0;}).sort(function(a,b){return a.ch-b.ch;})[0];
     var sayM=Object.keys(trBy).length?(typeof say4!=='undefined'&&say4?say4:say5):say5;
     need=pq('How is each subject going?',sayM,
       'Each dot is a marked paper and the line its trend, allowing for paper type. '+(nD?'Hours studied '+esc(rangeIn())+'.':'Hours are all time.'),
@@ -15740,8 +15913,7 @@ function viewOverview(all){
         +'<span class="pq-vs">average score</span>',
       '<div class="pq-tr">'+(sj.length?sj.map(function(r){return r.h;}).join(''):'<p class="pv-q">A subject shows here once it has 3 marked papers.</p>')
       +(mt0&&sj.some(function(r){return r.t;})?'<div class="xl"><span></span><span><span>'+esc(mdm(mt0))+'</span><span>'+(mtE===today?'today':esc(mdm(mtE)))+'</span></span><span></span></div>':'')+'</div>'
-      +'<div class="pq-act">'+(dnSub?'<button class="btn btn-sm btn-p" data-pqgo="'+esc(dnSub.x.sk)+'">Start '+esc(shortLabel(dnSub.x.s))+'</button>':'')
-      +'<span>'+(noneP.length?'No papers yet: '+esc(noneP.join(', '))+' \u00b7 ':'')+'tap a subject for its full detail</span></div>');
+      +'<p class="pq-sub">Select a subject for scores and notes.</p>');
     improve='';
   }
 
@@ -15769,20 +15941,35 @@ function viewOverview(all){
           var sh=g.tot>0?r.w/g.tot*100:0,bw=top>0?Math.max(5,r.w/top*100):5;
           return '<div style="--h:'+hue+'"><span class="nm"><i></i><span>'+esc(r.name.charAt(0).toUpperCase()+r.name.slice(1))+'</span></span>'
             +'<span class="bar"><i style="width:'+bw.toFixed(1)+'%"></i></span><span class="pc" title="share of this subject\u2019s lost marks">'+Math.round(sh)+'%</span>'
-            +((su&&hub)?'<button class="btn btn-sm btn-q" data-pqgo="'+esc(g.sk)+'">Revise this</button>':'<span></span>')+'</div>';
+            +'</div>';
         }).join('');
       }).join('')+'</div>');
   }
 
 
-  $('app').innerHTML=timerCard()+'<div class="pvo">'
-    +(hub?'<div class="pv-grid pq-a">'+enough+mapCard+'</div><div class="pv-grid pq-b'+((typeof sj!=='undefined'&&sj&&sj.length>=4)?' pq-tall':'')+'">'+donut+need+'</div>':'')+(tasksOn()?tasksProgressCard(pq,em,vs,anchor):'')+improve+marks+'</div>';
+  var delta=avC!==null&&avP!==null?Math.round(avC)-Math.round(avP):null;
+  var focus=rk[0],subject=focus&&subByKey(focus.subj+focus.level);
+  function stat(label,value,note){
+    return '<div><span>'+label+'</span><strong>'+value+'</strong><small>'+note+'</small></div>';
+  }
+  function fold(title,note,body){
+    return body?'<details class="ux-fold pv-card"><summary>'+title+'<small>'+note+'</small></summary>'+body+'</details>':'';
+  }
+  var tasks=tasksOn()?tasksProgressCard(pq,em,vs,anchor):'';
+  $('app').innerHTML=timerCard()+'<div class="pvo ux-over"><section class="pv-card ux-top" aria-label="Period summary">'
+    +stat('Paper average',avC===null?'—':Math.round(avC)+'%',pC+' paper'+(pC===1?'':'s')+' sat')
+    +stat('Change',delta===null?'—':delta===0?'Steady':(delta>0?'+':'')+delta+' pts',delta===null?(rp?'Need both periods':'All time'):esc(vs))
+    +stat('Focus next',focus?esc(focus.name):'Tag a weak topic',subject?esc(cardLabel(subject)+' '+subject.level):'Based on tagged marks lost')
+    +'</section><div id="gradeHistory"></div>'
+    +fold('What is costing me marks?',rk.length?rk.length+' topics':'No tags yet',marks)
+    +fold('Subject trends','Scores and notes',need+improve)
+    +fold('Study time',esc(hm(tw.total)),'<div class="pv-grid pq-a">'+enough+mapCard+'</div>'+donut)
+    +fold('Tasks','Activity',tasks)+'</div>';
+  gradeHistory(subs);
   wireTimer($('app'));heatTip($('app'));meWire($('app'));
   Array.prototype.forEach.call($('app').querySelectorAll('[data-pvsk]'),function(b){
     b.onclick=function(){S.active=b.getAttribute('data-pvsk');S.allSubjects=false;S.pmode2='charts';window.scrollTo(0,0);render();};
   });
-  Array.prototype.forEach.call($('app').querySelectorAll('[data-pqgo]'),function(b){
-    b.onclick=function(e){e.stopPropagation();openMethods(b.getAttribute('data-pqgo'));};});
   if($('pvSeeAll'))$('pvSeeAll').onclick=function(){S.allSubjects=true;S.pmode2='charts';window.scrollTo(0,0);render();};
 }
 /* build 95: is there time for anything else? Study against time for yourself
@@ -15846,7 +16033,7 @@ function viewProgress(all){
       bBack='<button class="btn btn-sm btn-q pg-back" id="pgBack">\u2190 '+(hub?'Progress':'Scores')+'</button>';
   if(mode==='overview'){
     setHead('Progress',rangeSwitch()+bHist,
-      'How revision is going over '+rangeOver()+'. Tap a subject for its scores and weak topics.');
+      'How revision is going over '+rangeOver()+'.');
     wireRange($('phead'));pgWire();
     viewOverview(all);return;
   }
@@ -15858,13 +16045,14 @@ function viewProgress(all){
                  :' Showing '+rangeOver()+'.'),
     headStat(true,true));
   wireRange($('phead'));pgWire();
-  var h=timerCard()+'<section class="sec"><div id="charts"></div></section>';
+  var h=timerCard()+(!hub&&!S.chTable?'<div id="gradeHistory"></div>':'')+'<section class="sec"><div id="charts"></div></section>';
   h+=reviewHTML(all);
   $('app').innerHTML=h;
   wire($('app'));wireTimer($('app'));
   Array.prototype.forEach.call($('app').querySelectorAll('[data-tgo]'),function(b){
     b.onclick=function(){S.active=b.getAttribute('data-tgo');S.allSubjects=false;window.scrollTo(0,0);render();};
   });
+  if($('gradeHistory'))gradeHistory(S.allSubjects?S.cfg.subjects:[activeSub()]);
   var box=$('charts');
   if(S.chTable){drawLogTable(box,pts);return;}
   if(!cpts.length){
@@ -19413,6 +19601,7 @@ function studySheet(pre,editId){
     +'<p>'+(ed?esc(ed.date):(pre.fromTimer?((timer()&&timer().md==='pom')?esc(hm(pre.mins))+' focused this sitting':'at '+esc(clock(timerSecs()))+' on the clock'):pre.evDone?'the block you planned, '+esc(pre.date||''):pre.planAlt?esc(calClk(pre.planAlt.s0)+'–'+calClk(pre.planAlt.s1)+', '+CALDOW[calDow(parseD(pre.planAlt.date))]):'minutes, and what to remember'))+'</p></div>'
     +'<button class="icon-btn" id="bCloseS" aria-label="Close" style="flex:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'
     +'<div class="fgrid">'
+    +(ed&&pre.linkedPlan&&evById(pre.linkedPlan)?'<div><button type="button" class="btn btn-q btn-sm" id="linkedPlan">Edit planned block</button></div>':'')
     +(qlOn?'<div class="sq"><div class="sq-row"><input type="text" id="fSQ" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" '
       +'aria-label="Type what you did: subject, minutes, how it went" placeholder="Type it: phys 45 good circular motion">'
       +'<button type="button" class="qlq" id="qlHelp" aria-label="Show or hide examples" aria-expanded="false" title="How to type it">?</button></div>'
@@ -19490,6 +19679,14 @@ function studySheet(pre,editId){
     if($('bSSave')&&!$('bSSave').disabled)$('bSSave').click();
   });
 
+  if($('linkedPlan')){
+    var changed=false;
+    $('scrimS').addEventListener('input',function(){changed=true;});
+    $('linkedPlan').onclick=function(){
+      if(changed){changed=false;this.textContent='Discard session edits and open plan?';return;}
+      evSheet(null,pre.linkedPlan);
+    };
+  }
   $('bCloseS').onclick=closeSheet;
   scrimClose('scrimS');
   if($('bSNo'))$('bSNo').onclick=closeSheet;
@@ -23815,6 +24012,7 @@ document.addEventListener('keydown',function(e){
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
   var k=e.key;
   if(k!=='q'&&k!=='/'&&k!=='?')return;
+  if(k==='/'&&S.view==='today'&&hubOn())return;
   if(!tasksOn()||(S.view!=='tasks'&&S.view!=='today'))return;
   var t=e.target,tn=t&&t.tagName;
   if(tn==='INPUT'||tn==='TEXTAREA'||tn==='SELECT'||(t&&t.isContentEditable))return;
@@ -23847,10 +24045,10 @@ function tasksTodayHTML(){
     +'<div class="tki-hd"><h3>Tasks</h3><span class="tki-sum">'
     +(nOd?'<b class="od">'+nOd+' overdue</b>'+(due.length>nOd?' · ':''):'')
     +(due.length>nOd?'<b>'+(due.length-nOd)+'</b> due today':'')+'</span>'
-    +'<button type="button" class="tk-link" id="tkiAll">All tasks</button></div>'
+    +'</div>'
     +'<div class="tk-list" data-g="tki-today">'
     +show.map(function(t){return taskRow(t,{due:t.due<td});}).join('')+'</div>'
-    +(more>0?'<button type="button" class="tki-more" id="tkiMore">+'+more+' more</button>':'')
+    +(more>0?'<button type="button" class="tki-more" id="tkiMore">+'+more+' more · View today’s tasks</button>':'')
     +quickAddHTML('tkiqa',{compact:true})+'</section>';
 }
 function tasksTodayWire(){
@@ -23859,7 +24057,7 @@ function tasksTodayWire(){
   wireQuickAdd('tkiqa',{due:todayISO()});
   function go(){S.view='tasks';S.tkv='today';window.scrollTo(0,0);render();}
   if($('tkiMore'))$('tkiMore').onclick=go;
-  if($('tkiAll'))$('tkiAll').onclick=go;
+
 }
 /* Plan: one task as a ring and a title. b is a calBlocks item (k:'task'); cls and
    style are the grid's own; pre is a small time to put before the title */
