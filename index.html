@@ -20170,7 +20170,8 @@ async function gcGet(cal,id){
 }
 async function gcCreate(cal,body){
   var r=await gcCall('create_event',Object.assign({calendarId:cal},body,{notificationLevel:'NONE'}))||{};
-  return (r.event||r.data||r);
+  var x=r.event||r.data||r;
+  return !x.id&&(x.eventId||x.event_id)?Object.assign({},x,{id:x.eventId||x.event_id}):x;
 }
 async function gcUpdate(cal,id,body){
   return gcCall('update_event',Object.assign({calendarId:cal,eventId:id},body));
@@ -20276,7 +20277,7 @@ async function gcSessions(main,a,td,n,rem){
   }finally{if(dirty)await gcSet({ss:map});}
 }
 function gcOccRaw(e,d){return calOccurs(Object.assign({},e,{x:null}),d);}
-async function gcDays(instAll,a,b,save,drop,n){
+async function gcDays(instAll,a,b,save,drop,n,blocked){
   var par=S.events.filter(function(e){return e.gc&&!e.gcp&&(e.rep||'none')!=='none'&&gcLiveRule(e,a);});
   for(var p=0;p<par.length;p++){
     var e=evById(par[p].id);if(!e)continue;
@@ -20294,7 +20295,9 @@ async function gcDays(instAll,a,b,save,drop,n){
     var kids={};S.events.forEach(function(k){if(k.gcp===e.id&&k.gc)kids[k.gc]=k;});
     var nx=Object.assign({},e.x||{}),last=e.till&&e.till<b?e.till:b,used={};
     for(var d=(e.date>a?e.date:a);d<=last;d=tkAdd(d,1)){
+      if(evById(e.id)!==e)break;
       if(!gcOccRaw(e,d))continue;
+      if(byOd[d]&&blocked(String(byOd[d].id))){nx[d]=1;continue;}
       if(ex[d]){
         nx[d]=1;
         var X=ex[d].x,R=ex[d].R,kid=kids[String(X.id)];used[String(X.id)]=1;
@@ -20317,8 +20320,23 @@ async function gcDays(instAll,a,b,save,drop,n){
       else if(list.length){nx[d]=1;}
     }
     /* a one-off whose day is back to normal, or gone, goes too */
+    if(evById(e.id)!==e)continue;
     var kk=Object.keys(kids);
-    for(var q=0;q<kk.length;q++){if(!used[kk[q]]&&evById(kids[kk[q]].id)===kids[kk[q]]&&list.some(function(x){return String(x.id)===kk[q];})){await drop(kids[kk[q]].id);n.del++;}}
+    for(var q=0;q<kk.length;q++){
+      var child=kids[kk[q]];
+      if(used[kk[q]]||evById(child.id)!==child||evById(e.id)!==e)continue;
+      var normal=list.find(function(x){return String(x.id)===kk[q];});
+      if(!normal)continue;
+      var original=gcWhen(normal.originalStartTime);
+      if(!original||original.date<a||original.date>b)continue;
+      if(child.gch&&gcHash(gcLocal(child))!==child.gch){
+        /* A local edit to an exception wins over a stale normal instance. */
+        nx[original.date]=1;
+        await gcUpdate(gcCur(child),child.gc,gcBody(child,false));
+        if(evById(child.id)===child)await save(Object.assign({},child,{gch:gcHash(gcLocal(child))}));
+        n.push++;
+      }else{await drop(child.id);n.del++;}
+    }
     if(evById(e.id)===e&&JSON.stringify(nx)!==JSON.stringify(e.x||{})){var ue=Object.assign({},evById(e.id)||e,{x:nx});await save(ue);}
   }
 }
@@ -20417,6 +20435,18 @@ async function gcSync(o){
         if(evById(e.id)!==e||!rx)continue;
       }
       if(rx.status==='cancelled'){
+        /* Calendar transfers can surface as a cancellation and a fresh ID.
+           Adopt only an unambiguous, unclaimed IB Labs copy. */
+        var matches=Object.keys(rem).filter(function(id){
+          var x=rem[id];
+          if(byGc[id]||seen[id]||qd[id]||queued(id)||!/From IB Labs\s*$/.test(x.description||''))return false;
+          var candidate=gcFromRemote(x);
+          return candidate&&gcHash(candidate)===e.gch;
+        });
+        if(matches.length===1){
+          var replacement=matches[0];seen[replacement]=1;
+          await link(e,rem[replacement]._cal,replacement,e.gch);n.link++;GC.again=true;continue;
+        }
         if(e.gch&&gcHash(gcLocal(e))!==e.gch){
           var keep=Object.assign({},e);delete keep.gc;delete keep.gcc;delete keep.gch;await save(keep);continue;
         }
@@ -20429,8 +20459,10 @@ async function gcSync(o){
       var L=gcLocal(e),lh=gcHash(L),rh=gcHash(R),base=e.gch||'',u=Object.assign({},e);
       var cc=rx._cal||gcCur(e),tc=e.gcx?cc:gcCalFor(e);
       if(cc===gcMain())delete u.gcc;else u.gcc=cc;
-      if(tc!==cc&&cc!==gcCur(e))GC.again=true;
-      if(tc!==cc&&cc===gcCur(e)){
+      if(unread[tc])continue;
+      if(tc!==cc)GC.again=true;
+      var movedThere=L.date!==R.date||L.s0!==R.s0||L.s1!==R.s1;
+      if(tc!==cc&&cc===gcCur(e)&&!(lh===base&&movedThere&&!gcDone(e))){
         /* its subject has a calendar of its own now (or no longer): the
            event moves there, made again and the old one deleted */
         var mv=await gcCreate(tc,gcBody(e,true)),mid=mv&&(mv.id||mv.eventId||mv.event_id);
@@ -20442,7 +20474,7 @@ async function gcSync(o){
         /* changed here (or on both sides): IB Labs wins. A new repeat rule
            means a new event, because the rule cannot be edited in place */
         if((L.rep!==R.rep||L.till!==R.till)&&!(R.odd&&L.rep==='none')){
-          var nx=await gcCreate(cc,gcBody(e,true)),nid=nx&&(nx.id||nx.eventId||nx.event_id);
+          var nx=await gcCreate(cc,gcBody(e,true)),nid=nx&&nx.id;
           if(!nid)throw {message:'Google Calendar did not return the new event'};
           await link(e,cc,String(nid),lh);await retire(cc,e.gc);n.push++;GC_PUSHED[e.id]=1;continue;
         }else await gcUpdate(cc,e.gc,gcBody(e,false));
@@ -20461,7 +20493,7 @@ async function gcSync(o){
        as a one-off block of its own, linked to that day's event (gcp names
        the repeating block); edit or delete that one-off here and only that
        day changes in Google. */
-    await gcDays(instAll,a,b,save,drop,n);
+    await gcDays(instAll,a,b,save,drop,n,function(id){return qd[id]||queued(id);});
     /* 4. blocks here that Google has not got: match by name and time first */
     var ssm=c.ss||{},ssIds={};Object.keys(ssm).forEach(function(k){if(ssm[k]&&ssm[k].g)ssIds[ssm[k].g]=1;});
     var free={};Object.keys(rem).forEach(function(id){
