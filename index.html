@@ -4265,6 +4265,52 @@ body.dk-mini #toastHost{z-index:10000}
 .fx-stage .focus .tmr-a .btn{height:44px;padding:0 20px;font-size:14.5px}
 .fx-stage .fx-note{max-width:480px}
 }
+/* Mini shares the Today surfaces, even when opened in a wide window. */
+#dkMini{background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--accent) 7%,transparent),transparent 64%),var(--bg);
+  padding:clamp(14px,4vh,32px) max(14px,(100vw - 420px)/2);gap:14px}
+#dkMini>*{flex-shrink:0}
+#dkMini .mk-top b{font-size:17px;letter-spacing:-.03em}
+#dkMini .mk-x{border-radius:50%;background:var(--glass);width:34px;height:34px}
+#dkMini .mk-card{border:1px solid color-mix(in srgb,var(--h) 20%,var(--glass-line));border-radius:20px;
+  background:radial-gradient(ellipse at top,color-mix(in srgb,var(--h) 9%,transparent),transparent 72%),var(--s-e1);
+  box-shadow:var(--e1);padding:22px 18px 18px;gap:12px;text-align:center;margin-block:auto}
+#dkMini .idle{margin:0;gap:10px;text-align:left}
+#dkMini .mk-card .k,#dkMini .mk-h{font:600 11px/1.3 var(--f-display);letter-spacing:.11em}
+#dkMini .mk-card .k{color:var(--fg-2)}
+#dkMini .mk-card .k:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--h);box-shadow:0 0 10px color-mix(in srgb,var(--h) 50%,transparent);margin-right:8px}
+#dkMini .mk-sub{font-size:14px;color:var(--fg-3);overflow-wrap:anywhere}
+#dkMini .mk-sub b{font:600 17px/1.4 var(--f-display)}
+#dkMini .mk-clk{font-size:clamp(40px,14vw,60px);letter-spacing:-.055em;line-height:1.2;margin:10px 0}
+#dkMini .mk-bar{border-radius:99px;height:5px;background:var(--line-2)}
+#dkMini .mk-bar i{border-radius:inherit;box-shadow:0 0 10px color-mix(in srgb,var(--h) 40%,transparent)}
+#dkMini .mk-of{font-size:13px}
+#dkMini .mk-acts .btn{flex:1 1 auto;min-height:40px}
+#dkMini .btn{background:var(--glass-2);border:1px solid var(--glass-line);border-radius:999px;box-shadow:none;color:var(--fg-2);font:600 13px var(--f-body)}
+#dkMini .btn.btn-p{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 38%,transparent);color:var(--accent)!important}
+#dkMini .btn-p::before{display:none}
+#dkMini .btn:hover,#dkMini .mk-x:hover{border-color:var(--accent);color:var(--accent)}
+#dkMini .mk-row{padding-top:12px;border-top:1px solid var(--line);font-size:13px}
+#dkMini .mk-row .btn{flex:1;min-width:0;padding-inline:4px}
+#dkMini .mk-list{gap:8px}
+#dkMini .mk-li{border-radius:14px;background:var(--glass);border-color:var(--glass-line);padding:12px;gap:12px}
+#dkMini .mk-t b{font:600 15px var(--f-display);overflow-wrap:anywhere}
+#dkMini .mk-t em{font-size:12px;margin-top:3px}
+#dkMini .mk-foot{margin-top:0;flex-wrap:wrap;padding-top:12px}
+#dkMini .mk-list+.mk-foot,#dkMini .mk-none+.mk-foot{margin-top:auto}
+#dkMini .mk-foot .btn{padding-inline:9px;font-size:12px}
+#dkMini .mk-rem{cursor:pointer;padding-block:6px}
+#dkMini .mk-rem input{appearance:none;cursor:pointer;display:grid;align-items:center;width:30px;height:18px;border:1px solid var(--line-2);background:var(--surface-3);border-radius:99px;padding:2px;margin:0}
+#dkMini .mk-rem input:before{content:"";background:var(--fg-2);width:12px;height:12px;border-radius:50%}
+#dkMini .mk-rem input:checked{background:var(--accent-soft);border-color:var(--accent)}
+#dkMini .mk-rem input:checked:before{background:var(--accent);transform:translateX(12px)}
+@media(max-height:600px){
+  #dkMini{padding-block:12px;gap:9px}
+  #dkMini .idle{padding:12px 14px;gap:5px}
+  #dkMini .mk-li{padding:7px 10px}
+  #dkMini .mk-list{gap:5px}
+  #dkMini .mk-row,#dkMini .mk-foot{padding-top:7px}
+}
+
 /* wide windows: the clock on the left, the aim and notes in a panel beside it */
 @media(min-width:1180px) and (min-height:640px){
 .fx-stage .focus:has(.fx-note){display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);
@@ -5168,12 +5214,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='210';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.4';
+var VER='2.0.5';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
