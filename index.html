@@ -5168,12 +5168,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='208';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.3';
+var VER='2.0.4';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -8310,6 +8310,8 @@ async function dkMiniToggle(){
 }
 async function dkMiniOff(then){
   MINI.on=false;document.body.classList.remove('dk-mini');
+  (MINI.background||[]).forEach(function(node){node.inert=false;});
+  MINI.background=[];
   var el=document.getElementById('dkMini');if(el)el.remove();
   try{
     if(MINI.full)await DK.d.window.setBounds(MINI.full);
@@ -8324,16 +8326,30 @@ window.addEventListener('blur',function(){
   if(!MINI.on||!DK.on)return;
   setTimeout(function(){if(MINI.on&&!document.hasFocus())DK.d.window.hide().catch(function(){});},150);
 });
+window.addEventListener('keydown',function(ev){
+  if(!MINI.on||ev.key!=='Escape')return;
+  ev.preventDefault();ev.stopPropagation();
+  DK.d.window.hide().catch(function(){});
+},true);
 function dkMiniBtn(id,label,cls){return '<button type="button" class="btn btn-sm'+(cls?' '+cls:'')+'" data-mk="'+id+'">'+esc(label)+'</button>';}
 function dkMiniDraw(){
   if(!MINI.on)return;
   var el=document.getElementById('dkMini');
   if(!el){el=document.createElement('div');el.id='dkMini';document.body.appendChild(el);
-    el.addEventListener('click',dkMiniClick);}
-  var t=timer(),b=brkNow(),st=dkState(),c=dkCfg();
-  var left=t||b?[]:dkLeft();
-  var key=JSON.stringify([Math.floor(Date.now()/60000),!!t,t&&t.start?1:0,t&&t.ph,t&&t.sk,!!b,b&&brkOver(b),left.map(function(e){return e.id+e.s0;}),c.notif,dkOk('notifications'),S.cfg&&S.cfg.prefs&&S.cfg.prefs.theme]);
-  if(key===MINI.key){dkMiniClock();return;}
+    el.addEventListener('click',dkMiniClick);
+    MINI.background=Array.from(document.body.children).filter(function(node){return node!==el&&!node.inert&&!node.matches('script,style');});
+    MINI.background.forEach(function(node){node.inert=true;});
+    el.tabIndex=-1;el.focus();
+  }
+  var t=timer(),b=brkNow(),c=dkCfg(),left=t||b?[]:dkLeft();
+  var nx=t||b?null:dkNext(),nw=new Date(),nm=nw.getHours()*60+nw.getMinutes(),on=nx&&nx.s0<=nm;
+  var when=!nx?'Nothing running':on?'On now · '+hm(nx.s0+evMins(nx)-nm)+' left':'Up next · in '+hm(nx.s0-nm);
+  function row(e){return e&&[e.id,e.kind,e.sk,e.m,e.s0,evMins(e),evTitle(e)];}
+  var key=JSON.stringify([t&&[!!t.start,t.ph,t.sk,t.md,t.m,fxEyebrow(t),timerLabel(t)],!!b,row(nx),!!on,left.map(row),c.notif,dkOk('notifications'),S.cfg&&S.cfg.prefs&&S.cfg.prefs.theme]);
+  if(key===MINI.key){
+    var label=$('mkWhen');if(label&&label.textContent!==when)label.textContent=when;
+    dkMiniClock();return;
+  }
   MINI.key=key;
   var h='<div class="mk-top"><span class="logo">'+((document.querySelector('.sbrand .logo')||{}).innerHTML||'')+'</span>'
     +'<b>IB Labs</b><span class="mk-sp"></span>'
@@ -8353,10 +8369,9 @@ function dkMiniDraw(){
       +(t.md!=='pom'?'<div class="mk-row"><span>Break</span>'+[5,10,15,20].map(function(n){return dkMiniBtn('brk'+n,n+'m');}).join('')+'</div>':'')
       +'</div>';
   }else{
-    var nx=dkNext(),nw=new Date(),nm=nw.getHours()*60+nw.getMinutes(),on=nx&&nx.s0<=nm;
-    h+='<div class="mk-card idle"'+(nx&&nx.sk?' style="--h:'+subjHue(nx.sk)+'"':'')+'><span class="k">'
-      +esc(!nx?'Nothing running':on?'On now \u00b7 '+hm(nx.s0+evMins(nx)-nm)+' left':'Up next \u00b7 in '+hm(nx.s0-nm))+'</span>'
+    h+='<div class="mk-card idle"'+(nx&&nx.sk?' style="--h:'+subjHue(nx.sk)+'"':'')+'><span class="k" id="mkWhen">'+esc(when)+'</span>'
       +(nx?'<div class="mk-sub"><b>'+esc(evTitle(nx))+'</b> \u00b7 '+esc(calClk(nx.s0)+'\u2013'+calClk(nx.s0+evMins(nx)))+'</div>':'')
+      +(nx&&nx.kind==='brk'?'<div class="mk-acts">'+dkMiniBtn('brk'+evMins(nx),'Take it now','btn-p')+'</div>':'')
       +(nx&&nx.kind==='study'&&nx.sk&&subByKey(nx.sk)?'<div class="mk-acts">'+dkMiniBtn('go:'+nx.id,on?'Start it now':'Start early','btn-p')+'</div>':'')
       +'<div class="mk-row"><span>Break</span>'+[5,10,15,20].map(function(n){return dkMiniBtn('brk'+n,n+'m');}).join('')+'</div></div>';
     h+='<div class="mk-h">Later today</div>';
@@ -8375,6 +8390,8 @@ function dkMiniDraw(){
 function dkMiniClock(){
   var k=$('mkClk');if(!k)return;
   var b=brkNow(),t=timer();
+  var over=b?brkOver(b):t&&(t.md==='pom'?phaseLeft(t)<=0:timerSecs(t)>=planMins(t)*60);
+  k.style.color=!b&&t&&!t.start?'var(--fg-3)':over?'var(--warn)':'';
   if(b){var l=brkLeft(b);k.textContent=clock(l>0?l:brkSecs(b));var o=$('mkOf');if(o)o.textContent=brkOfText(b);return;}
   if(!t)return;
   k.textContent=fxPre(t)+clock(fxSecs(t));
