@@ -5168,12 +5168,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='208';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.3';
+var VER='2.0.4';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -9886,6 +9886,43 @@ function calRangeLabel(days){
    so every view asks the question again here. The 31st of a month is answered
    on the last day of a shorter one rather than being quietly dropped — a
    monthly block that disappears in February is a block you stop trusting. */
+/* Only imported extended rules use this path. Count the original slots
+   (including exceptions) in civil days, independent of DST. Cache the
+   prefix already visited while drawing the grid or comparing instances. */
+var gcSlots=new Map();
+function gcOccurs(e,iso){
+  var key=[e.date,e.rep,e.gcRule].join('|'),state=gcSlots.get(key);
+  var day=86400000,start=Date.parse(e.date)/day,end=Date.parse(iso)/day;
+  if(!Number.isInteger(start)||!Number.isInteger(end))return false;
+  if(!state){
+    var rule={};
+    e.gcRule.split(';').forEach(function(s){var pair=s.split('=');rule[pair[0]]=pair[1];});
+    state={next:start,hits:new Set(),rule:rule};
+    if(gcSlots.size>=128)gcSlots.delete(gcSlots.keys().next().value);
+    gcSlots.set(key,state);
+  }
+  var opt=state.rule,step=+opt.INTERVAL||1,limit=+opt.COUNT||Infinity;
+  var days=['SU','MO','TU','WE','TH','FR','SA'],first=new Date(start*day);
+  var offset=(first.getUTCDay()-days.indexOf(opt.WKST||'MO')+7)%7;
+  var by=opt.BYDAY?opt.BYDAY.split(','):null;
+  while(state.next<=end&&state.hits.size<limit){
+    var i=state.next++,delta=i-start,d=new Date(i*day),dow=d.getUTCDay();
+    var month=(d.getUTCFullYear()-first.getUTCFullYear())*12+d.getUTCMonth()-first.getUTCMonth();
+    var unit=e.rep==='weekly'?Math.floor((delta+offset)/7):e.rep==='monthly'?month:delta;
+    if(unit%step)continue;
+    if(by){
+      if(!by.some(function(code){
+        if(code.slice(-2)!==days[dow])return false;
+        var ord=+code.slice(0,-2);if(!ord)return true;
+        var last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+        return ord>0?Math.ceil(d.getUTCDate()/7)===ord:-Math.ceil((last-d.getUTCDate()+1)/7)===ord;
+      }))continue;
+    }else if(e.rep==='weekly'&&dow!==first.getUTCDay())continue;
+    else if(e.rep==='monthly'&&d.getUTCDate()!==first.getUTCDate())continue;
+    state.hits.add(i);
+  }
+  return state.hits.has(end);
+}
 function calOccurs(e,iso){
   var rep=e.rep||'none';
   /* build 144: a day of a repeat moved or cancelled in Google is skipped here */
@@ -9893,6 +9930,7 @@ function calOccurs(e,iso){
   if(rep==='none')return e.date===iso;
   if(iso<e.date)return false;
   if(e.till&&iso>e.till)return false;
+  if(e.gcRule)return gcOccurs(e,iso);
   if(e.date===iso)return true;
   if(rep==='daily')return true;
   var a=parseD(e.date),b=parseD(iso);
@@ -11505,6 +11543,10 @@ function evSheet(pre,id){
     if(ed&&ed.nd)out.nd=ed.nd;
     /* build 169: an edit keeps the skipped days of a repeat and a Google one-off's parent */
     if(ed&&ed.x&&rp!=='none')out.x=ed.x;
+    if(ed&&ed.gcRule&&rp===ed.rep){
+      out.gcRule=ed.gcRule;
+      if(till)out.gcRule=out.gcRule.replace(/;COUNT=\d+/,'');
+    }
     if(ed&&ed.gcp)out.gcp=ed.gcp;
     if(kind==='me')out.act=act;
     if(kind==='study'&&out.m==='papers'&&pid){out.pid=pid;if(pids.length>1)out.pids=pids.slice();}
@@ -11595,7 +11637,7 @@ function buildICS(){
     out.push('DTSTART:'+icsLocal(e.date,e.s0));
     out.push('DTEND:'+icsLocal(e.date,e.s0+mins));
     out.push(icsFold('SUMMARY:'+icsEsc(evTitle(e))));
-    if(rr)out.push('RRULE:FREQ='+rr+(e.till?';UNTIL='+e.till.replace(/-/g,'')+'T235900':''));
+    if(rr)out.push('RRULE:FREQ='+rr+(e.gcRule||'')+(e.till?';UNTIL='+e.till.replace(/-/g,'')+'T235900':''));
     var desc=[];
     if(e.kind==='exam')desc.push('Test or exam');
     else if(e.kind==='me')desc.push('Time for me · '+meAct(e.act)[1]);
@@ -19996,7 +20038,7 @@ function gcRuleOut(e){
   /* build 199: UNTIL is UTC, so it is the end of that day HERE, converted */
   var u='';
   if(e.till){var td=parseD(e.till);td.setHours(23,59,59,0);u=';UNTIL='+td.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');}
-  return ['RRULE:FREQ='+f+u];
+  return ['RRULE:FREQ='+f+(e.gcRule||'')+u];
 }
 function gcRuleIn(rec){
   var out={rep:'none',till:'',odd:false};
@@ -20006,9 +20048,31 @@ function gcRuleIn(rec){
     var map={DAILY:'daily',WEEKLY:'weekly',MONTHLY:'monthly'};
     out.rep=(f&&map[f[1].toUpperCase()])||'none';
     if(u)out.till=u[1]+'-'+u[2]+'-'+u[3];
-    /* every other week, three days a week, ten times: more than a block's
-       rule can say. It is kept as one block on its first day */
-    if(/INTERVAL=(?!1(;|$))|BYDAY=[^;]*,|COUNT=/i.test(r)||out.rep==='none')out.odd=true;
+    /* Canonical suffix keeps hashes stable when Google reorders fields. */
+    var opts={};
+    r.toUpperCase().slice(6).split(';').forEach(function(part){
+      var kv=part.split('=');opts[kv[0]]=kv[1];
+    });
+    var suffix='';
+    if(opts.INTERVAL&&opts.INTERVAL!=='1'){
+      if(!/^[1-9]\d*$/.test(opts.INTERVAL))out.odd=true;
+      suffix+=';INTERVAL='+opts.INTERVAL;
+    }
+    if(opts.BYDAY){
+      var days=opts.BYDAY.split(',').sort();
+      if(!days.every(function(d){return /^(?:[+-]?[1-5])?(MO|TU|WE|TH|FR|SA|SU)$/.test(d)&&(d.length===2||out.rep==='monthly');}))out.odd=true;
+      suffix+=';BYDAY='+days.join(',');
+    }
+    if(opts.WKST&&opts.WKST!=='MO'&&out.rep==='weekly'&&+opts.INTERVAL>1){
+      if(!/^(MO|TU|WE|TH|FR|SA|SU)$/.test(opts.WKST))out.odd=true;
+      suffix+=';WKST='+opts.WKST;
+    }
+    if(opts.COUNT){
+      if(u||!/^[1-9]\d*$/.test(opts.COUNT))out.odd=true;
+      suffix+=';COUNT='+opts.COUNT;
+    }
+    if(out.rep==='none'||/;(?:BYSETPOS|BYMONTHDAY|BYMONTH|BYWEEKNO|BYYEARDAY)=/i.test(r))out.odd=true;
+    if(!out.odd&&suffix)out.gcRule=suffix;
   });
   return out;
 }
@@ -20047,7 +20111,7 @@ function gcFromRemote(x){
   if(s1<=s0)s1=Math.min(1440,s0+60);
   var r=gcRuleIn(x.recurrence);
   return {t:String(x.summary||x.title||'').trim().slice(0,200),date:s.date,s0:s0,s1:Math.min(1440,s1),
-    rep:r.odd?'none':r.rep,till:r.odd?'':r.till,odd:r.odd,
+    rep:r.odd?'none':r.rep,till:r.odd?'':r.till,odd:r.odd,gcRule:r.gcRule||'',
     n:String(x.description||'').replace(/\n?From IB Labs\s*$/,'').replace(/\n?Counted on Plan \u00b7 \d+ min[ \t]*/,'').trim(),c:String(x.colorId||''),
     cp:(function(m){return m?+m[1]:undefined;})(/(?:^|\n)Counted on Plan \u00b7 (\d+) min/.exec(String(x.description||'')))};
 }
@@ -20130,9 +20194,9 @@ function gcSkipped(e){
   var c=' '+String(x.cls||'')+' ';
   return c.indexOf(' gone ')>=0&&c.indexOf(' ok ')<0;
 }
-function gcHash(o){var a=[String(o.t||'').trim(),o.date||'',+o.s0||0,+o.s1||0,o.rep||'none',o.till||''];if(o.c)a.push(o.c);if(o.cp!=null)a.push('cp'+o.cp);return JSON.stringify(a);}
+function gcHash(o){var a=[String(o.t||'').trim(),o.date||'',+o.s0||0,+o.s1||0,o.rep||'none',o.till||''];if(o.gcRule)a.push(o.gcRule);if(o.c)a.push(o.c);if(o.cp!=null)a.push('cp'+o.cp);return JSON.stringify(a);}
 function gcLocal(e){
-  var o={t:evTitle(e),date:e.date,s0:e.s0||0,s1:(e.s0||0)+evMins(e),rep:e.rep||'none',till:e.till||'',c:gcColor(e)};
+  var o={t:evTitle(e),date:e.date,s0:e.s0||0,s1:(e.s0||0)+evMins(e),rep:e.rep||'none',till:e.till||'',gcRule:e.gcRule||'',c:gcColor(e)};
   var d=gcDone(e);if(d){o.t=d.t;o.s0=d.s0;o.s1=d.s1;}
   var cp=gcCounted(e);if(cp!==null)o.cp=cp;
   return o;
@@ -20411,7 +20475,7 @@ async function gcSync(o){
       else if(rh===base||lh!==base||gcDone(e)){
         /* changed here (or on both sides): IB Labs wins. A new repeat rule
            means a new event, because the rule cannot be edited in place */
-        if((L.rep!==R.rep||L.till!==R.till)&&!(R.odd&&L.rep==='none')){
+        if((L.rep!==R.rep||L.till!==R.till||L.gcRule!==R.gcRule)&&!(R.odd&&L.rep==='none')){
           var nx=await gcCreate(cc,gcBody(e,true)),nid=nx&&nx.id;
           if(!nid)throw {message:'Google Calendar did not return the new event'};
           try{await gcDelete(cc,e.gc);}catch(err){if(!err||err.code!=='tool_error')throw err;}
@@ -20422,6 +20486,7 @@ async function gcSync(o){
         /* changed in Google only */
         if(R.t!==evTitle(e))u.lbl=R.t.slice(0,60);
         u.date=R.date;u.s0=R.s0;u.s1=R.s1;u.rep=R.rep;u.till=R.till;
+        if(R.gcRule)u.gcRule=R.gcRule;else delete u.gcRule;
         if(e.gcx)u.note=R.n.slice(0,400);
         u.gch=gcHash(gcLocal(u));n.pull++;
       }
@@ -20470,6 +20535,7 @@ async function gcSync(o){
         lbl:(R4.t||'Google event').slice(0,60),date:R4.date,s0:R4.s0,s1:R4.s1,
         rep:R4.rep,till:R4.till,note:R4.n.slice(0,400),gc:String(x.id),gcx:1};
       if(x._cal&&x._cal!==gcMain())ne.gcc=x._cal;
+      if(R4.gcRule)ne.gcRule=R4.gcRule;
       ne.gch=gcHash(R4);
       await save(ne);n.pull++;
     }
@@ -20484,6 +20550,7 @@ async function gcSync(o){
         lbl:(R5.t||'Google event').slice(0,60),date:R5.date,s0:R5.s0,s1:R5.s1,
         rep:R5.rep,till:R5.till,note:R5.n.slice(0,400),gc:String(mx.id||rids[q]),gcx:1};
       if(icl!==gcMain())ne2.gcc=icl;
+      if(R5.gcRule)ne2.gcRule=R5.gcRule;
       ne2.gch=gcHash(R5);
       await save(ne2);n.pull++;
     }
