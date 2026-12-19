@@ -5168,12 +5168,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='208';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.3';
+var VER='2.0.4';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -13504,6 +13504,74 @@ function aiFacts(){
 
   AI.facts=fa.join('\n').slice(0,7500);aiLoad(today+'|coach');
 }
+/* Same sources as timeStatsIn.bySubRev. The range starts at zero and
+   advances once per calendar day, including days with no revision. */
+function pvTimeline(host,subs,from,to){
+  if(!host)return;
+  from=from||pvFirst(false);
+  var length=from?days(parseD(from),parseD(to))+1:0;
+  if(!(length>0)||!subs.length)return;
+  var series=subs.map(function(s){
+    return {key:s.key+s.level,name:shortLabel(s),values:[0],sum:0};
+  });
+  var daily={};
+  function add(r){
+    if(!r.date||r.date<from||r.date>to||!(+r.mins>0))return;
+    var day=daily[r.date]||(daily[r.date]={}),k=r.subj+r.level;
+    day[k]=(day[k]||0)+Number(r.mins);
+  }
+  S.sessions.forEach(function(r){if(!isHW(r))add(r);});
+  S.attempts.forEach(add);
+  var peak=0;
+  for(var i=0;i<length;i++){
+    var day=daily[tkAdd(from,i)]||{};
+    series.forEach(function(s){
+      s.sum+=day[s.key]||0;s.values.push(s.sum);peak=Math.max(peak,s.sum);
+    });
+  }
+  if(!peak)return;
+  var top=Math.max(1,Math.ceil(peak/60)),axis='',lines='',legend='';
+  function x(j){return (j*1000/length).toFixed(2);}
+  function y(m){return (196-192*m/(60*top)).toFixed(2);}
+  [0,0.5,1].forEach(function(f){
+    axis+='<line x1="0" x2="1000" y1="'+y(f*60*top)+'" y2="'+y(f*60*top)+'" stroke="var(--line-2)"/>';
+  });
+  series.forEach(function(s,j){
+    var hue=subjHue(s.key),path='M0 196';
+    s.values.forEach(function(v,k){
+      if(k&&v!==s.values[k-1])path+='H'+x(k-0.5)+'V'+y(v);
+    });
+    lines+='<path d="'+path+'H1000" fill="none" stroke="'+hue+'" stroke-width="2.5" vector-effect="non-scaling-stroke"/>';
+    legend+='<button type="button" class="btn btn-sm" aria-pressed="true" style="border-left:4px solid '+hue+'">'+esc(s.name)+' <b></b></button>';
+  });
+  host.innerHTML='<section class="pv-card pq"><p class="pq-q">Cumulative revision hours</p>'
+    +'<p class="pq-sub">Papers and revision since '+esc(dmy(from))+', excluding homework. Select subjects to hide or show them.</p>'
+    +'<div style="display:flex;gap:10px;margin:14px 0"><div class="num" style="display:flex;flex-direction:column;justify-content:space-between;font-size:12px">'
+    +'<span>'+top+'h</span><span>'+top/2+'h</span><span>0h</span></div>'
+    +'<svg style="flex:1;min-width:0;height:200px;touch-action:pan-y" role="img" aria-label="Cumulative revision by subject" viewBox="0 0 1000 200" preserveAspectRatio="none">'
+    +axis+lines+'<line stroke="var(--fg-3)" stroke-dasharray="4 4" y2="200"/></svg></div>'
+    +'<input type="range" aria-label="Revision through date" min="1" max="'+length+'" value="'+length+'" style="width:100%;accent-color:var(--accent)">'
+    +'<div class="pq-sub" style="display:flex;justify-content:space-between"><span>'+esc(dmy(from))+'</span><b></b><span>'+esc(dmy(to))+'</span></div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">'+legend+'</div></section>';
+  var slider=host.querySelector('input'),cursor=host.querySelector('line:last-child'),svg=host.querySelector('svg');
+  var buttons=host.querySelectorAll('button'),paths=svg.querySelectorAll('path');
+  function read(){
+    var at=+slider.value,label=dmy(tkAdd(from,at-1));
+    slider.setAttribute('aria-valuetext',label);host.querySelector('b').textContent=label;
+    cursor.setAttribute('x1',x(at));cursor.setAttribute('x2',x(at));
+    series.forEach(function(s,j){buttons[j].querySelector('b').textContent=hm(s.values[at]);});
+  }
+  buttons.forEach(function(b,j){b.onclick=function(){
+    var hide=b.getAttribute('aria-pressed')==='true';
+    b.setAttribute('aria-pressed',String(!hide));b.style.opacity=hide?'0.55':'1';
+    paths[j].style.display=hide?'none':'';
+  };});
+  svg.onpointermove=svg.onpointerdown=function(ev){
+    var rect=svg.getBoundingClientRect();
+    slider.value=Math.max(1,Math.ceil((ev.clientX-rect.left)*length/rect.width));read();
+  };
+  slider.oninput=read;read();
+}
 function viewOverview(all){
   var rf=rangeFrom(),rt=rangeTo(),rp=rangePrev(),nD=rangeDays(),today=todayISO(),subs=S.cfg.subjects||[],
       anchor=rangeEnd(),past=rangeOff()>0;
@@ -13836,8 +13904,9 @@ function viewOverview(all){
 
 
   $('app').innerHTML=timerCard()+'<div class="pvo">'
-    +(hub?'<div class="pv-grid pq-a">'+enough+mapCard+'</div><div class="pv-grid pq-b'+((typeof sj!=='undefined'&&sj&&sj.length>=4)?' pq-tall':'')+'">'+donut+need+'</div>':'')+(tasksOn()?tasksProgressCard(pq,em,vs,anchor):'')+improve+marks+'</div>';
+    +(hub?'<div class="pv-grid pq-a">'+enough+mapCard+'</div><div id="pvTimeline"></div><div class="pv-grid pq-b'+((typeof sj!=='undefined'&&sj&&sj.length>=4)?' pq-tall':'')+'">'+donut+need+'</div>':'')+(tasksOn()?tasksProgressCard(pq,em,vs,anchor):'')+improve+marks+'</div>';
   wireTimer($('app'));heatTip($('app'));meWire($('app'));
+  pvTimeline($('pvTimeline'),subs,rf,anchor);
   Array.prototype.forEach.call($('app').querySelectorAll('[data-pvsk]'),function(b){
     b.onclick=function(){S.active=b.getAttribute('data-pvsk');S.allSubjects=false;S.pmode2='charts';window.scrollTo(0,0);render();};
   });
