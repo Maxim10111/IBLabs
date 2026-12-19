@@ -5168,12 +5168,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='208';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.3';
+var VER='2.0.4';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -5819,8 +5819,17 @@ function spScore(pt,q){
 }
 /* the ranked candidates for one phrase. A confirmed mapping is pinned to the
    front at a perfect score rather than mixed in, so the picker can say so. */
+/* Guide codes are identifiers, not words. Keep the existing parent IDs. */
+function spExact(ix,level,text){
+  var code=String(text||'').trim().replace(/^(AHL|SL|HL)\s*/i,'').replace(/\.$/,'').toUpperCase();
+  if(!/^[A-Z]?\d*(?:\.\d+)+$/.test(code))return null;
+  var pt=spAt(ix,code)||spAt(ix,'s:'+code);
+  if(!pt||(level==='SL'&&pt.hl)||(pt.coarse==='sub'&&!spVisible(pt.ref,level)))return null;
+  return pt;
+}
 function specMatch(key,level,phrase,n){
   var ix=spIndex(key);if(!ix)return [];
+  var exact=spExact(ix,level,phrase);if(exact)return [{pt:exact,s:1}];
   var nq=spNorm(phrase);
   if(nq.replace(/[^a-z0-9]/g,'').length<2)return [];
   var q=spQuery(ix,phrase),out=[];
@@ -5893,7 +5902,7 @@ function spIsWide(id){return /^[st]:/.test(String(id||''));}
    above the vague one. */
 function specWide(key,level,phrase,n){
   var ix=spIndex(key);if(!ix)return [];
-  if(spNorm(phrase).replace(/[^a-z0-9]/g,'').length<2)return [];
+  if(spExact(ix,level,phrase)||spNorm(phrase).replace(/[^a-z0-9]/g,'').length<2)return [];
   var q=spQuery(ix,phrase),best={};
   ix.nodes.forEach(function(nd){
     if(level==='SL'&&nd.hl)return;
@@ -6085,6 +6094,7 @@ function mkFromBlock(p,text){
      subject's guide and level; anything that does not resolve is dropped */
   var spc=blank(b.specs),lst=blank(b.lost),tsl=blank(b.tested),six=(spc||lst||tsl)?spIndex(p.subj):null,sids=[];
   function spRes(c){
+    var exact=spExact(six,p.level,c);if(exact)return exact.id;
     c=String(c).trim().replace(/\(.*?\)/g,'').replace(/^(AHL|SL|HL)\s*/i,'').replace(/[^0-9A-Za-z.]/g,'').replace(/\.+$/,'');if(!c)return null;
     var hit=null;[c,'s:'+c,'t:'+c].some(function(k){var q=spAt(six,k);if(q){hit=k;return true;}return false;});
     if(!hit)return null;var q=spAt(six,hit);if(p.level==='SL'&&q&&q.hl)return null;
