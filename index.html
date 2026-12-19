@@ -20494,6 +20494,22 @@ async function gcSync(o){
        the repeating block); edit or delete that one-off here and only that
        day changes in Google. */
     await gcDays(instAll,a,b,save,drop,n,function(id){return qd[id]||queued(id);});
+    /* Instance-only listings hide the master from the orphan matcher.
+       Resolve it before creating any unlinked repeat, sharing the 30-read
+       budget with the import below. Never publish against a partial list. */
+    var masterReads=0,partial=false,looked={};
+    if(S.events.some(function(e){return !e.gc&&e.rep&&e.rep!=='none'&&gcLiveRule(e,a);})){
+      var parents=Object.keys(inst);
+      for(var pi=0;pi<parents.length;pi++){
+        var pid=parents[pi];
+        if(rem[pid]||byGc[pid]||seen[pid]||qd[pid]||queued(pid)||!gcFromRemote(inst[pid]))continue;
+        if(masterReads>=30){partial=true;break;}
+        var source=inst[pid]._cal||cal;
+        masterReads++;looked[pid]=true;
+        var master=await gcGet(source,pid);
+        if(master&&master.status!=='cancelled')rem[pid]=Object.assign({},master,{id:pid,_cal:source});
+      }
+    }
     /* 4. blocks here that Google has not got: match by name and time first */
     var ssm=c.ss||{},ssIds={};Object.keys(ssm).forEach(function(k){if(ssm[k]&&ssm[k].g)ssIds[ssm[k].g]=1;});
     var free={};Object.keys(rem).forEach(function(id){
@@ -20510,14 +20526,16 @@ async function gcSync(o){
       var me=evById(outs[j].id);if(!me||me.gc||gcSkipped(me))continue;
       var LL=gcLocal(me),kk=LL.t.toLowerCase()+'|'+me.date+'|'+LL.s0,ok2=me.date+'|'+(me.s0||0),hit=keyIx[kk]||keyIx[evTitle(me).toLowerCase()+'|'+me.date+'|'+(me.s0||0)];
       if(!ownIx[ok2]&&LL.s0!==(me.s0||0))ok2=me.date+'|'+LL.s0;
+      var exact=hashIx[me.gch||gcHash(LL)];
+      if(exact&&free[exact])hit=exact;
       if(!hit||!free[hit])hit=ownIx[ok2];
-      if(!hit||!free[hit])hit=hashIx[me.gch||gcHash(LL)];
       if(hit&&free[hit]){
         delete keyIx[kk];delete ownIx[ok2];delete free[hit];
         var lk=Object.assign({},me,{gc:hit});lk.gch=gcHash(gcFromRemote(rem[hit]));
         if(rem[hit]._cal&&rem[hit]._cal!==gcMain())lk.gcc=rem[hit]._cal;else delete lk.gcc;
         await save(lk);n.link++;GC.again=true;continue;
       }
+      if(partial&&me.rep&&me.rep!=='none'){GC.warn='More repeating events will be matched on the next sync.';continue;}
       var tcal=gcCalFor(me);if(unread[tcal])continue;
       var got=await gcCreate(tcal,gcBody(me,true));
       var gid=got&&(got.id||got.eventId||got.event_id);
@@ -20537,8 +20555,8 @@ async function gcSync(o){
       await save(ne);n.pull++;
     }
     /* repeating Google events that only came back as instances */
-    var rids=Object.keys(inst).filter(function(id){return !byGc[id]&&!seen[id]&&!S.events.some(function(e){return e.gc===id;});});
-    for(var q=0;q<rids.length&&q<30;q++){
+    var rids=Object.keys(inst).filter(function(id){return !looked[id]&&!byGc[id]&&!seen[id]&&!S.events.some(function(e){return e.gc===id;});});
+    for(var q=0;q<rids.length&&q+masterReads<30;q++){
       var icl=(inst[rids[q]]&&inst[rids[q]]._cal)||cal;
       var mx=null;try{mx=await gcGet(icl,rids[q]);}catch(err){if(!err||err.code!=='tool_error')throw err;}
       if(qd[rids[q]]||queued(rids[q])||!mx||mx.status==='cancelled')continue;
