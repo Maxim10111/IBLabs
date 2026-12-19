@@ -5173,7 +5173,7 @@ var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache 
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.4';
+var VER='2.1.0';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -21997,7 +21997,8 @@ async function gcSync(o){
   function save(e){changed=true;GC.own=true;var p=putEvent(e);GC.own=false;return p;}
   function drop(id){changed=true;GC.own=true;var p=dropEvent(id);GC.own=false;return p;}
   /* A failed read is not a deletion. Only trust explicit missing-event errors. */
-  function missing(err){return err&&err.code==='tool_error'&&/\b(404|410|event not found|event has been deleted)\b/i.test(err.message||'');}
+  /* build 209: the connector says "The requested event could not be found or has been deleted." */
+  function missing(err){return err&&err.code==='tool_error'&&/\b(404|410)\b|not found|could not be found|has been deleted|no longer exists/i.test(String(err.message||''));}
   function queued(id){
     return (gcCfg().del||[]).some(function(x){return String(x).split('|').pop()===String(id);});
   }
@@ -22062,7 +22063,7 @@ async function gcSync(o){
       /* the past is left alone */
       if(!gcLiveRule(e,a))continue;
       if(gcSkipped(e)){
-        try{await gcDelete(gcCur(e),e.gc);n.del++;}catch(err){if(!missing(err))throw err;}
+        try{await gcDelete(gcCur(e),e.gc);n.del++;}catch(err){if(!missing(err)){if(err&&err.code!=='tool_error')throw err;GC.warn='Some events could not be updated. They are tried again next time.';continue;}}
         var live=evById(e.id);if(!live||live.gc!==e.gc)continue;
         var us=Object.assign({},live);delete us.gc;delete us.gch;delete us.gcc;
         await save(us);continue;
@@ -22073,7 +22074,7 @@ async function gcSync(o){
            the window, or one that has gone: ask for it by id */
         if(checks++>=40)continue;
         GC_CHK[e.id]=Date.now();
-        try{rx=await gcGet(gcCur(e),e.gc);}catch(err){if(!missing(err))throw err;rx={status:'cancelled'};}
+        try{rx=await gcGet(gcCur(e),e.gc);}catch(err){if(!missing(err)){if(err&&err.code!=='tool_error')throw err;GC.warn='Some events could not be read. They are tried again next time.';continue;}rx={status:'cancelled'};}
         if(evById(e.id)!==e||!rx)continue;
       }
       if(rx.status==='cancelled'){
@@ -22149,7 +22150,7 @@ async function gcSync(o){
         if(masterReads>=30){partial=true;break;}
         var source=inst[pid]._cal||cal;
         masterReads++;looked[pid]=true;
-        var master=await gcGet(source,pid);
+        var master=null;try{master=await gcGet(source,pid);}catch(err){if(err&&err.code!=='tool_error')throw err;if(!missing(err)){partial=true;continue;}}
         if(master&&master.status!=='cancelled')rem[pid]=Object.assign({},master,{id:pid,_cal:source});
       }
     }
