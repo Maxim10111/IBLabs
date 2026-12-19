@@ -2208,23 +2208,6 @@ table.adm{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .adm-b b{text-align:right;font-weight:500}
 .adm-bars.feat .adm-b{grid-template-columns:150px 1fr 64px}
 .adm-lock{max-width:520px}
-/* build 211: one person's last 14 days */
-table.adm tbody tr[data-admu]{cursor:pointer}
-table.adm tbody tr[data-admu]:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
-table.adm tbody tr[data-admu]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.sheet.adm-day{max-width:760px}
-.adm-day .adm-wrap{margin-top:14px}
-.adm-day table.adm{min-width:560px}
-.adm-day .off{color:var(--fg-3)}
-.adm-day td:last-child{white-space:nowrap}
-.adm-day tr.none td{color:var(--fg-3)}
-.adm-dm{display:flex;align-items:center;gap:8px}
-.adm-dm i{display:block;height:6px;border-radius:3px;background:var(--accent);min-width:2px}
-.adm-dm span{min-width:56px}
-.adm-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);vertical-align:middle}
-.adm-dot.no{background:transparent;border:1px solid var(--line-2)}
-.adm-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:13px;color:var(--fg-2)}
-.adm-sum b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
 body[data-skin="lab"] .adm-t,body[data-skin="lab"] .adm-wrap{border-radius:3px}
 .go-brk{border:0;background:none;padding:0;font:inherit;color:var(--fg-3);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px;transition:color var(--t-fast,.15s) ease}
 .go-brk:hover{color:var(--mark);text-decoration-color:currentColor}
@@ -5545,12 +5528,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='211';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='212';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.2.0';
+var VER='2.2.1';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -21143,49 +21126,12 @@ function admFeatHTML(rows){
     +'<div class="hint">Most counts start from version 2.0.0; the clocks, breaks, coach, bug and page counts go back further.</div>';
   return h;
 }
-/* build 211 (Maxim: "i want to see per day analytics"): tap a person in the
-   table for their last 14 days. Opened comes from the days list (every
-   version since 86); minutes, sessions and papers from dd and pages from dk,
-   which only builds 211 and later write. */
-function admDay(id){
-  var r=(ADM.rows||[]).filter(function(x){return x._id===id;})[0];if(!r)return;
-  var nm=ADM.names||{},who=(nm[id]&&nm[id].name)||'Someone',dd=r.dd||null,dk=r.dk||{};
-  var opened={};(r.days||[]).forEach(function(d){opened[d]=1;});
-  var MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  var t=new Date(),list=[];
-  for(var i=0;i<14;i++){
-    var d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-i),k=isoOf(d),x=(dd&&dd[k])||{},e=dk[k]||null;
-    list.push({k:k,lab:i===0?'Today':i===1?'Yesterday':WD[d.getDay()]+' '+d.getDate()+' '+MO[d.getMonth()],
-      o:!!(opened[k]||(e&&e.o)),n:e&&e.o||0,m:x.m||0,s:x.s||0,p:x.p||0,v:e&&e.v||null});
-  }
-  var mx=Math.max.apply(null,list.map(function(x){return x.m;}).concat([1]));
-  var tot={o:0,m:0,s:0,p:0};list.forEach(function(x){if(x.o)tot.o++;tot.m+=x.m;tot.s+=x.s;tot.p+=x.p;});
-  var anyPg=list.some(function(x){return x.v&&Object.keys(x.v).length;});
-  var rowsH=list.map(function(x){
-    var none=!x.o&&!x.m&&!x.s&&!x.p,vs=x.v?Object.keys(x.v).map(function(q){return [q,x.v[q]];}).sort(function(a,b){return b[1]-a[1];}):[];
-    return '<tr'+(none?' class="none"':'')+'><td>'+esc(x.lab)+'</td>'
-      +'<td><span class="adm-dot'+(x.o?'':' no')+'" title="'+(x.o?'Opened':'Not opened')+'"></span>'+(x.n>1?' <small>'+x.n+'\u00d7</small>':'')+'</td>'
-      +(dd?'<td class="num"><div class="adm-dm"><span>'+(x.m?esc(hm(x.m)):'\u2014')+'</span>'+(x.m?'<i style="width:'+Math.max(2,Math.round(x.m/mx*90))+'px"></i>':'')+'</div></td>'
-        +'<td class="num">'+(x.s||'\u2014')+'</td><td class="num">'+(x.p||'\u2014')+'</td>'
-          :'<td class="num off">\u2014</td><td class="num off">\u2014</td><td class="num off">\u2014</td>')
-      +'<td>'+(vs.length?vs.slice(0,3).map(function(v){return '<span class="adm-c">'+esc(v[0])+(v[1]>1?' '+v[1]:'')+'</span>';}).join(''):'<span class="off">\u2014</span>')+'</td></tr>';
-  }).join('');
-  var old=!dd;
-  $('modal').innerHTML='<div class="scrim" id="scrimAD"><div class="sheet adm-day" role="dialog" aria-modal="true" aria-label="Last 14 days">'
-    +'<div class="sheet-h"><div><h3>'+esc(who)+(id===S.uid?' <span class="adm-you">you</span>':'')+'</h3><p>Last 14 days, newest first</p></div>'+closeX('bCloseAD')+'</div>'
-    +'<div class="adm-sum"><span>Opened <b>'+tot.o+' of 14</b> days</span>'
-    +(old?'':'<span>Studied <b>'+esc(hm(tot.m))+'</b></span><span><b>'+tot.s+'</b> session'+(tot.s===1?'':'s')+'</span><span><b>'+tot.p+'</b> paper'+(tot.p===1?'':'s')+'</span>')+'</div>'
-    +(old?'<div class="infobox w" style="margin-top:12px">They are on '+esc(r.ver?'version '+String(r.ver):'build '+String(r.build||'?'))
-      +'. Daily study time, sessions and papers appear once they open version 2.2.0 or later.</div>':'')
-    +'<div class="adm-wrap"><table class="adm"><thead><tr><th>Day</th><th>Opened</th><th>Studied</th><th>Sessions</th><th>Papers</th><th>Pages</th></tr></thead><tbody>'
-    +rowsH+'</tbody></table></div>'
-    +'<div class="hint" style="margin-top:10px">Studied, sessions and papers are worked out from their log, so they go back before 2.2.0. '
-    +(anyPg?'Pages and the number of opens are counted from 2.2.0 on.':'Pages and the number of opens are counted from 2.2.0 on, so there are none yet.')+'</div>'
-    +'</div></div>';
-  $('bCloseAD').onclick=closeSheet;scrimClose('scrimAD');
-}
+/* build 212 (Maxim, 2026-12-19: per-person figures felt nosy): Admin shows
+   only which features get used, everyone added up, plus bug reports. The
+   usage documents still record everything listed above (including the
+   per-day dd and dk maps from 211), but nothing in the app displays it. */
 function viewAdmin(){
-  setHead('Admin','','How each account uses the app. Only you can open this.');
+  setHead('Admin','','Which features get used, everyone added up. Only you can open this.');
   var has=!!(S.cfg&&S.cfg.adminPw);
   if(!ADM.ok){
     $('app').innerHTML='<div class="colwrap"><section class="sec adm-lock"><div class="infobox">'
@@ -21232,50 +21178,22 @@ function viewAdmin(){
     },function(e){ADM.rows=[];ADM.err=String((e&&e.message)||e);if(S.view==='admin')render();});
     return;
   }
-  var rows=ADM.rows.slice().sort(function(a,b){return (b.last||0)-(a.last||0);});
-  var now=Date.now(),wk=isoOf(new Date(now-6*864e5)),nm=ADM.names||{};
-  function act(r){return (r.days||[]).filter(function(d){return d>=wk;}).length;}
-  var tot={acc:rows.length,a7:0,mins7:0,sess:0},pages={};
+  var rows=ADM.rows.slice(),nm=ADM.names||{},pages={};
   rows.forEach(function(r){
-    if(act(r))tot.a7++;tot.mins7+=r.mins7||0;tot.sess+=r.sessions||0;
     var c=r.c||{};for(var k in c)if(k.indexOf('v_')===0)pages[k.slice(2)]=(pages[k.slice(2)]||0)+c[k];
   });
-  function ago(t){if(!t)return '\u2014';var m=Math.round((now-t)/60000);
-    if(m<2)return 'just now';if(m<60)return m+'m ago';var h=Math.round(m/60);if(h<24)return h+'h ago';return Math.round(h/24)+'d ago';}
-  function tile(n,l){return '<div class="adm-t"><b>'+esc(String(n))+'</b><span>'+esc(l)+'</span></div>';}
   var h='<div class="colwrap"><section class="sec">'
-    +(ADM.err?'<div class="infobox w">Could not read usage: '+esc(ADM.err)+'</div>':'')
-    +'<div class="adm-tiles">'+tile(tot.acc,'accounts')+tile(tot.a7+' of '+tot.acc,'active this week')
-    +tile(hm(tot.mins7),'studied this week, everyone')+tile(tot.sess,'sessions logged, everyone')+'</div>';
-  h+='<div class="adm-wrap"><table class="adm"><thead><tr><th>Who</th><th>Last seen</th><th>Days this week</th>'
-    +'<th>Studied<br><small>this week \u00b7 all time</small></th><th>Sessions</th><th>Papers</th><th>Goes to</th><th>Version</th></tr></thead><tbody>';
-  rows.forEach(function(r){
-    var c=r.c||{},vs=[];for(var k in c)if(k.indexOf('v_')===0)vs.push([k.slice(2),c[k]]);
-    vs.sort(function(a,b){return b[1]-a[1];});
-    var who=(nm[r._id]&&nm[r._id].name)||'Someone',old=String(r.build||'')!==BUILD;
-    h+='<tr data-admu="'+esc(r._id)+'" tabindex="0" title="Open their last 14 days"><td><b>'+esc(who)+'</b>'+(r._id===S.uid?' <span class="adm-you">you</span>':'')+'</td>'
-      +'<td>'+esc(ago(r.last))+'</td><td class="num">'+act(r)+' of 7</td>'
-      +'<td class="num">'+esc(hm(r.mins7||0))+' \u00b7 '+esc(hm(r.mins||0))+'</td>'
-      +'<td class="num">'+(r.sessions||0)+'</td><td class="num">'+(r.attempts||0)+'</td>'
-      +'<td>'+(vs.length?vs.slice(0,2).map(function(v){return esc(v[0]);}).join(', '):'\u2014')+'</td>'
-      +'<td class="num'+(old?' adm-old':'')+'" title="build '+esc(String(r.build||'?'))+'">'+esc(r.ver?String(r.ver):String(r.build||'?'))+'</td></tr>';
-  });
-  h+='</tbody></table></div>';
+    +(ADM.err?'<div class="infobox w">Could not read usage: '+esc(ADM.err)+'</div>':'');
   var pl=Object.keys(pages).map(function(k){return [k,pages[k]];}).sort(function(a,b){return b[1]-a[1];}),pm=pl.length?pl[0][1]:1;
-  if(pl.length>1)h+='<h3 class="adm-h">Which pages get used</h3><div class="adm-bars">'
+  if(pl.length>1)h+='<h3 class="adm-h" style="margin-top:0">Which pages get used <span class="adm-n">visits, everyone</span></h3><div class="adm-bars">'
     +pl.map(function(x){return '<div class="adm-b"><span>'+esc(x[0])+'</span><i style="width:'+Math.max(2,Math.round(x[1]/pm*100))+'%"></i><b class="num">'+x[1]+'</b></div>';}).join('')+'</div>';
   h+=admFeatHTML(rows);
   h+=admBugsHTML(nm);
-  h+='<div class="hint" style="margin-top:14px">Someone appears here only after they open build 86 or later, '
-    +'and their study totals include everything they logged before that.</div>'
-    +'<div class="acts" style="margin-top:12px"><button class="btn btn-sm" id="bAdmRe">Refresh</button><button class="btn btn-sm btn-q" id="bAdmLock">Lock</button></div>'
+  h+='<div class="acts" style="margin-top:14px"><button class="btn btn-sm" id="bAdmRe">Refresh</button><button class="btn btn-sm btn-q" id="bAdmLock">Lock</button></div>'
     +'</section></div>';
   $('app').innerHTML=h;
   $('bAdmRe').onclick=function(){ADM.rows=null;render();};
   admBugWire();
-  Array.prototype.forEach.call($('app').querySelectorAll('tr[data-admu]'),function(x){
-    x.onclick=function(){admDay(x.getAttribute('data-admu'));};
-    x.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();admDay(x.getAttribute('data-admu'));}};});
   $('bAdmLock').onclick=function(){ADM.ok=false;ADM.rows=null;S.view='today';render();};
 }
 function openShare(){
