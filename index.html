@@ -20761,8 +20761,8 @@ function tkMonIdx(w){if(!w||w.length<3||!/^[a-z]+$/.test(w))return -1;
   for(var i=0;i<12;i++)if(TK_MON[i].indexOf(w)===0)return i;return -1;}
 function tkDow(iso){return (parseD(iso).getDay()+6)%7;}
 function tkAdd(iso,n){var d=parseD(iso);d.setDate(d.getDate()+n);return isoOf(d);}
-function tkAddM(iso,n){
-  var d=parseD(iso),day=d.getDate();
+function tkAddM(iso,n,anchor){
+  var d=parseD(iso),day=anchor||d.getDate();
   d.setDate(1);d.setMonth(d.getMonth()+n);
   d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));
   return isoOf(d);
@@ -20805,12 +20805,12 @@ function repLabel(rep,repc){
   return o+(repc?' · from completion':'');
 }
 /* one step of a rule after a date */
-function tkStep(rep,iso){
+function tkStep(rep,iso,anchor){
   if(rep==='daily')return tkAdd(iso,1);
   if(rep==='weekdays'){var n=tkAdd(iso,1);while(tkDow(n)>=5)n=tkAdd(n,1);return n;}
   if(rep==='weekly')return tkAdd(iso,7);
   var m=/^every (\d+) (day|week|month)s?$/.exec(rep);
-  if(m){var k=Math.max(1,+m[1]);return m[2]==='day'?tkAdd(iso,k):m[2]==='week'?tkAdd(iso,7*k):tkAddM(iso,k);}
+  if(m){var k=Math.max(1,+m[1]);return m[2]==='day'?tkAdd(iso,k):m[2]==='week'?tkAdd(iso,7*k):tkAddM(iso,k,anchor);}
   m=/^every ([a-z,]+)$/.exec(rep);
   if(m){
     var ds=m[1].split(',').map(tkDowIdx).filter(function(x){return x>=0;});
@@ -20820,9 +20820,18 @@ function tkStep(rep,iso){
 }
 /* Todoist's rules: "every" counts from the due date, "every!" from today; if the
    next date would still be in the past it rolls forward to the next future one */
+/* A short month clamps this occurrence only. A deliberate move starts
+   a new schedule, and every! always counts from completion. */
+function tkMonthDay(t){
+  if(t.repc||!/^every \d+ months?$/.test(t.rep))return 0;
+  var due=t.due||todayISO();
+  if(t.monthDay&&tkAddM(due,0,t.monthDay)===due)return t.monthDay;
+  return parseD(due).getDate();
+}
 function taskNextDue(t){
-  var td=todayISO(),base=t.repc?td:(t.due||td),n=tkStep(t.rep,base),g=0;
-  while(n<=td&&g++<400)n=tkStep(t.rep,n);
+  var anchor=tkMonthDay(t);
+  var td=todayISO(),base=t.repc?td:(t.due||td),n=tkStep(t.rep,base,anchor),g=0;
+  while(n<=td&&g++<400)n=tkStep(t.rep,n,anchor);
   return n;
 }
 
@@ -21104,7 +21113,9 @@ function taskDone(id,o){
   if(t.rep&&!t.par){
     var nd=taskNextDue(t);
     var hist=(t.hist||[]).concat([{d:td,at:now}]).slice(-60);
-    putTask(Object.assign({},t,{due:nd,hist:hist}));
+    var next=Object.assign({},t,{due:nd,hist:hist}),anchor=tkMonthDay(t);
+    if(anchor)next.monthDay=anchor;else delete next.monthDay;
+    putTask(next);
     subs.forEach(function(s){if(s.done){olds.push(tkSnap(s));putTask(Object.assign({},s,{done:0}));}});
     msg='Done · next '+tkDueLabel(nd,null).toLowerCase();
   }else{
@@ -21726,6 +21737,7 @@ function openTaskSheet(arg){
     var rec=Object.assign({},src,{t:title,n:$('fTkN').value.trim(),sk:$('fTkS').value,p:st.p,due:due,tm:tm,
       lb:lb,rep:rep,repc:rep?st.repc:false});
     if(rep&&!rec.due)rec.due=todayISO();
+    if(rec.due!==src.due||rec.rep!==src.rep||rec.repc!==src.repc)delete rec.monthDay;
     delete rec.isNew;
     putTask(rec);
     subs.forEach(function(s,i){
