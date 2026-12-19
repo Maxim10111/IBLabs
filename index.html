@@ -5168,12 +5168,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='208';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.3';
+var VER='2.0.4';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -15914,7 +15914,7 @@ function spPaint(key,level){
   });
 }
 /* the rating control and the two accordion handles, wired once per render */
-function spWire(root,key,level){
+function spWire(root,key,level,all){
   Array.prototype.forEach.call(root.querySelectorAll('[data-spt],[data-sps]'),function(b){
     b.onclick=function(){
       var t=b.getAttribute('data-spt'),k=t?('t:'+t):('s:'+b.getAttribute('data-sps'));
@@ -15929,11 +15929,13 @@ function spWire(root,key,level){
       var id=b.getAttribute('data-sprate'),v=parseInt(b.getAttribute('data-v'),10);
       var cur=(specStore(key,level).rate[id]||[])[0]||0;
       await specRate(key,level,id,cur===v?0:v);
+      if(!root.contains(b))return;
       spPaint(key,level);
+      viewSyllabus(all,true);
     };
   });
 }
-function viewSyllabus(all){
+function viewSyllabus(all,headOnly){
   var sub=activeSub();
   if(!sub){$('app').innerHTML='';return;}
   var level=sub.level,ix=spIndex(sub.key);
@@ -15944,6 +15946,7 @@ function viewSyllabus(all){
   if(isEc){var cg=csGaps(level);segs.push(['cases','Case studies',cg||'',cg?'soft':'',cg?cg+' AO3 lines with no case study yet':'']);}
   var tools=subjDD(all,false)
     +(ix?seg2(segs,S.pmode3,'pmode3'):'');
+  if(headOnly&&S.pmode3==='cases'){setHead('Econ case studies',tools,null,null);return;}
   if(!ix){
     setHead('Spec confidence',tools,null,null);
     $('app').innerHTML='<div class="colwrap"><div class="infobox w"><b>No syllabus tree ships for '
@@ -15988,6 +15991,7 @@ function viewSyllabus(all){
       +(cn===1?'':'s')+' that have a reading, out of '+tot+' on your level')+'">'
       +Math.round(csum/cn)+'<small>from '+cn+' of '+tot+'</small></span>':'';
   setHead('Spec confidence',tools,note,hs);
+  if(headOnly)return;
   var h='<div class="colwrap">';
   h+='<div class="fsum">'
     +(S.pmode3==='tree'?'<button class="btn btn-sm" id="bSpAll">Expand all</button>':'')
@@ -16004,14 +16008,14 @@ function viewSyllabus(all){
     if(!S.csOpen)S.csOpen={};
     setHead('Econ case studies',tools,null,null);
     $('app').innerHTML='<div class="colwrap">'+csHTML(sub,level)+'</div>';
-    csWire($('app'),level);
+    csWire($('app'),level,all);
     return;
   }
   if(S.pmode3==='weak')h+=spWeakHTML(sub,level);
   else if(S.pmode3==='new')h+=spNewHTML(sub,level);
   else h+=spTreeHTML(ix,level,st,ev);
   $('app').innerHTML=h+'</div>';
-  spWire($('app'),sub.key,level);
+  spWire($('app'),sub.key,level,all);
   if(S.pmode3==='new'){
     Array.prototype.forEach.call($('app').querySelectorAll('[data-sprate]'),function(b){
       b.onclick=async function(){
@@ -16424,7 +16428,7 @@ function csDots(k,c){
   return h+'<span class="spdlbl">'+(c?SPLBL[c]:'confidence')+'</span></span>';
 }
 function csId(k){return 'csn-'+String(k).replace(/[^a-zA-Z0-9]/g,'_');}
-function csHTML(sub,level){
+function csHTML(sub,level,only){
   var cs=csStore(level),lines=csLines(level),f=S.csF||'all';
   var tot=0,gaps=0,ok=0,ex=0,pr=0;
   lines.forEach(function(l){var r=csRoll(l,cs);if(csGapR(r))gaps++;ex+=r.f;ok+=r.ok;if(r.last)pr++;});
@@ -16443,6 +16447,7 @@ function csHTML(sub,level){
     var ul=lines.filter(function(l){return l.sub.split('.')[0]===u;});
     var body='';
     ul.forEach(function(l){
+      if(only&&l.id!==only)return;
       var r=csRoll(l,cs);
       var gp=csGapR(r);
       if(f==='gaps'&&!gp)return;
@@ -16503,11 +16508,32 @@ function csHTML(sub,level){
   h+='<p class="cssrc">From your AO3 document: the AO3 lines, what each must evaluate, and the example slots with what each example must show. The case studies are yours.</p>';
   return h;
 }
-function csWire(root,level){
+function csWire(root,level,all){
+  var wrap=root.querySelector('.colwrap');
+  function refresh(key){
+    if(!root.contains(wrap))return;
+    var id=key&&key.split('#')[0],tmp=document.createElement('div');
+    tmp.innerHTML=csHTML(activeSub(),level,id);
+    if(!id)wrap.innerHTML=tmp.innerHTML;
+    else{
+      var btn=Array.from(wrap.querySelectorAll('[data-cso]')).find(function(b){return b.getAttribute('data-cso')===id;});
+      if(!btn)return;
+      var row=btn.closest('.csl'),unit=row.parentNode,next=tmp.querySelector('.csl');
+      wrap.querySelector('.csbar').replaceWith(tmp.querySelector('.csbar'));
+      if(next)row.replaceWith(next);
+      else{
+        row.remove();
+        if(!unit.querySelector('.csl'))unit.remove();
+        if(!wrap.querySelector('.csl'))wrap.innerHTML=tmp.innerHTML;
+      }
+    }
+    csWire(root,level,all);
+    viewSyllabus(all,true);
+  }
   var cs=csStore(level);
   function q(sel,fn){Array.prototype.forEach.call(root.querySelectorAll(sel),fn);}
-  q('[data-csf]',function(b){b.onclick=function(){S.csF=b.getAttribute('data-csf');render();};});
-  q('[data-cso]',function(b){b.onclick=function(){var id=b.getAttribute('data-cso');S.csOpen[id]=S.csOpen[id]?0:1;render();};});
+  q('[data-csf]',function(b){b.onclick=function(){S.csF=b.getAttribute('data-csf');refresh();};});
+  q('[data-cso]',function(b){b.onclick=function(){var id=b.getAttribute('data-cso');S.csOpen[id]=S.csOpen[id]?0:1;refresh(id);};});
   q('[data-csn]',function(inp){
     inp.onkeydown=function(e){if(e.key==='Enter')inp.blur();};
     inp.onchange=async function(){
@@ -16518,38 +16544,38 @@ function csWire(root,level){
       else delete cs.s[k];
       await csPut(level);
       var fid=document.activeElement&&document.activeElement.id;
-      render();
+      refresh(k);
       if(fid&&$(fid))$(fid).focus();
     };
   });
   q('[data-cst]',function(b){b.onclick=async function(){
     var k=b.getAttribute('data-cst'),e=csEnt(cs,k);if(!e||!e.n)return;
-    e.ok=!e.ok;e.d=todayISO();await csPut(level);render();
+    e.ok=!e.ok;e.d=todayISO();await csPut(level);refresh(k);
   };});
   q('[data-csr]',function(b){b.onclick=async function(){
     var k=b.getAttribute('data-csr'),v=parseInt(b.getAttribute('data-v'),10),e=csEnt(cs,k);if(!e)return;
-    e.c=(e.c===v)?0:v;e.d=todayISO();await csPut(level);render();
+    e.c=(e.c===v)?0:v;e.d=todayISO();await csPut(level);refresh(k);
   };});
   q('[data-csadd]',function(b){b.onclick=async function(){
     var id=b.getAttribute('data-csadd'),k=id+'#x'+Date.now().toString(36);
-    cs.x[id]=(cs.x[id]||[]).concat([k]);await csPut(level);render();
+    cs.x[id]=(cs.x[id]||[]).concat([k]);await csPut(level);refresh(id);
     if($(csId(k)))$(csId(k)).focus();
   };});
   q('[data-csdel]',function(b){b.onclick=async function(){
     var k=b.getAttribute('data-csdel'),id=k.split('#')[0];
     cs.x[id]=(cs.x[id]||[]).filter(function(x){return x!==k;});delete cs.s[k];
-    await csPut(level);render();
+    await csPut(level);refresh(k);
   };});
   q('[data-csp]',function(b){b.onclick=function(){csPractise(b.getAttribute('data-csp'),level);};});
   q('[data-cspri]',function(b){b.onclick=async function(){
     var k=b.getAttribute('data-cspri'),v=b.getAttribute('data-v'),e=csEnt(cs,k)||{};
     if(v)e.p=v;else delete e.p;
     if(e.n||e.p)cs.s[k]=e;else delete cs.s[k];
-    await csPut(level);render();
+    await csPut(level);refresh(k);
     toast(v==='skip'?'Example skipped':v==='low'?'Marked low priority':'Back to normal priority');
   };});
   q('[data-cssk]',function(b){b.onclick=function(){
-    var id=b.getAttribute('data-cssk');S.csSkOpen=S.csSkOpen||{};S.csSkOpen[id]=S.csSkOpen[id]?0:1;render();
+    var id=b.getAttribute('data-cssk');S.csSkOpen=S.csSkOpen||{};S.csSkOpen[id]=S.csSkOpen[id]?0:1;refresh(id);
   };});
 }
 
