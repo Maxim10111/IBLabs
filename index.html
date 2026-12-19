@@ -5168,12 +5168,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='208';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.3';
+var VER='2.0.4';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -11744,6 +11744,38 @@ async function mocksToggle(sk,on){
     var o=Object.assign({},x);if(o.key+o.level===sk){if(on)o.mocks=true;else delete o.mocks;}return o;})});
   await saveCfg();
 }
+function paperGridCell(p){
+  var as=attemptsFor(p.id),b=bestOf(as),cls='cell',ttl=paperName(p);
+  if(p.na){cls+=' na';ttl+=' — '+p.na;}
+  else if(b){
+    cls+=' '+bandFor(p,b);
+    var dl=deltaFor(p,b),gr=gradeOf(b,p);
+    ttl+=' — '+b.raw+'/'+b.total+' ('+pctOf(b).toFixed(0)+'%)'
+      +(dl===null?', your first '+(p.mock?'mock ':'')+'Paper '+p.pn:', '+signed(dl,0)+' pts against your average across every '+(p.mock?'mock ':'')+'Paper '+p.pn+' you have sat')
+      +(gr?', paper grade '+gr.g+(gr.inferred?' (inferred)':''):'');
+  }
+  else ttl+=p.mock&&papPend(p.id)?' — waiting for its mark':' — not sat';
+  if(p.legacy)cls+=' legacy';
+  var ex=excFor(p),exAll=ex.q.concat(ex.soft);
+  if(exAll.length)ttl+=' — skip Q'+exAll.join(', Q');
+  return '<button class="'+cls+'" data-pid="'+esc(p.id)+'" title="'+esc(ttl)+'">'+(p.pn?'P'+esc(p.pn):'Mock')
+    +(redoDue(as,p)?'<span class="rd"></span>':'')
+    +(exAll.length?'<span class="ex"></span>':'')+'</button>';
+}
+function paperGridKey(mock){
+  return '<div class="key">'
+      +(mock?'':'<span><i style="border-style:dashed;opacity:.5"></i>not available</span>'
+      +'<span><i style="background-image:repeating-linear-gradient(135deg,transparent 0 3px,var(--line-2) 3px 4px)"></i>old syllabus</span>')
+      +'<span><i></i>not sat</span>'
+      +'<span class="sc"><b>score</b><em>0</em>'
+        +'<i class="sw" style="background:var(--b1)"></i><em>'+SCORE_CUTS[0]+'</em>'
+        +'<i class="sw" style="background:var(--b2)"></i><em>'+SCORE_CUTS[1]+'</em>'
+        +'<i class="sw" style="background:var(--b3);border:1px solid var(--b3-edge)"></i><em>'+SCORE_CUTS[2]+'</em>'
+        +'<i class="sw" style="background:var(--b4)"></i><em>100%</em></span>'
+      +(REDO_ON?'<span><i class="sw" style="background:var(--crit);width:8px;height:8px;border-radius:50%"></i>redo due</span>':'')
+      +'<span><i class="sw" style="background:var(--warn);width:8px;height:8px;border-radius:2px"></i>off-syllabus questions</span>'
+      +'</div>';
+}
 function viewMocks(sub){
   var list=mocksFor(sub),sk=sub.key+sub.level;
   /* newest first: the order you add them in, which is roughly the order you sit them */
@@ -11756,22 +11788,36 @@ function viewMocks(sub){
     h+='<div class="rows"><div class="empty">No mock papers for '+esc(subjLabel(sub)+' '+sub.level)+' yet.<br>'
       +'Add a school mock or one from a textbook, then log it like any past paper.</div></div>';
   else{
-    h+='<div class="rows rl">';
-    list.forEach(function(p){
-      var as=attemptsFor(p.id),b=bestOf(as),lk=mockLinks(p).indexOf('<a ')>=0;
-      h+='<div class="rq mk-row">'
-        +'<span class="mk-dot '+(b?bandFor(p,b):'mk-none')+'" aria-hidden="true"></span>'
-        +'<span class="rq-t"><button class="rq-nm" data-pid="'+esc(p.id)+'">'+esc(p.name)+(p.pn?' · Paper '+esc(p.pn):'')+'</button>'
-        +'<span class="rq-m">'+esc(MOCK_SRC[p.src]||'Mock')+' · out of '+p.marks+(p.mins?' · '+p.mins+' min':'')
-          +(b?' · best '+b.raw+'/'+b.total+' ('+pctOf(b).toFixed(0)+'%)'+(as.length>1?' · '+as.length+' goes':'')
-            +(gradeOf(b,p)?' · grade '+esc(gradeText(b,p)):''):(papPend(p.id)?' · waiting for its mark':' · not sat'))+'</span></span>'
-        +'<span class="rq-a">'
-        +(lk?mockLinks(p).replace('class="srcline"','class="mk-links"').replace('Open ',''):'')
-        +'<button class="btn btn-sm" data-pid="'+esc(p.id)+'">'+(b?'Open':'Log it')+'</button>'
-        +'<button class="btn btn-sm btn-q" data-mked="'+esc(p.id)+'">Edit</button>'
-        +'</span></div>';
+    /* Mocks have a source and a name in place of a session and zone.
+       Keep every paper ID, even for duplicate titles or paper numbers. */
+    var years=[],sources=Object.keys(MOCK_SRC).filter(function(src){
+      return list.some(function(p){return p.src===src;});
     });
-    h+='</div>';
+    list.forEach(function(p){
+      if(years.indexOf(p.year)<0)years.push(p.year);
+      if(sources.indexOf(p.src)<0)sources.push(p.src);
+    });
+    h+='<div class="gwrap"><table class="grid"><thead><tr><th>Year</th>'
+      +sources.map(function(src){return '<th>'+esc(MOCK_SRC[src]||'Mock')+'</th>';}).join('')
+      +'</tr></thead><tbody>';
+    years.forEach(function(year){
+      h+='<tr><td class="yr">'+esc(year)+'</td>';
+      sources.forEach(function(src){
+        var group=list.filter(function(p){return p.year===year&&p.src===src;});
+        h+='<td class="ses">'+(group.length?'':'—');
+        group.forEach(function(p){
+          var links=mockLinks(p);
+          h+='<div class="cells" style="align-items:center;margin:4px 0">'+paperGridCell(p)
+            +'<button class="rq-nm" style="flex:1;min-width:0;overflow-wrap:anywhere" data-pid="'+esc(p.id)+'">'+esc(p.name)
+            +(papPend(p.id)?' · waiting for mark':'')+'</button>'
+            +'<button class="btn btn-sm btn-q" data-mked="'+esc(p.id)+'">Edit</button></div>'
+            +(links.indexOf('<a ')>=0?links.replace('class="srcline"','class="mk-links"'):'');
+        });
+        h+='</td>';
+      });
+      h+='</tr>';
+    });
+    h+='</tbody></table></div>'+paperGridKey(true);
     /* the mocks' own averages, per paper number, the way past papers do it */
     var tks={},rows=[];
     list.forEach(function(p){if(attemptsFor(p.id).length)tks[typeKey(p)]=p.pn;});
@@ -11957,18 +12003,7 @@ function viewPapers(all){
       +'placeholder="Find a paper \u2014 phys m23 p2, econ nov 2019, unsat tz1\u2026" aria-label="Find a paper">'
       +'<div class="pk-res" id="pFindRes"></div></div>'
     +'<div class="gwrap"><table class="'+(mode==='table'?'ttable':'grid')+'" id="grid"></table></div>'
-    +(mode==='table'?'':'<div class="key">'
-      +'<span><i style="border-style:dashed;opacity:.5"></i>not available</span>'
-      +'<span><i style="background-image:repeating-linear-gradient(135deg,transparent 0 3px,var(--line-2) 3px 4px)"></i>old syllabus</span>'
-      +'<span><i></i>not sat</span>'
-      +'<span class="sc"><b>score</b><em>0</em>'
-        +'<i class="sw" style="background:var(--b1)"></i><em>'+SCORE_CUTS[0]+'</em>'
-        +'<i class="sw" style="background:var(--b2)"></i><em>'+SCORE_CUTS[1]+'</em>'
-        +'<i class="sw" style="background:var(--b3);border:1px solid var(--b3-edge)"></i><em>'+SCORE_CUTS[2]+'</em>'
-        +'<i class="sw" style="background:var(--b4)"></i><em>100%</em></span>'
-      +(REDO_ON?'<span><i class="sw" style="background:var(--crit);width:8px;height:8px;border-radius:50%"></i>redo due</span>':'')
-      +'<span><i class="sw" style="background:var(--warn);width:8px;height:8px;border-radius:2px"></i>off-syllabus questions</span>'
-      +'</div>')
+    +(mode==='table'?'':paperGridKey(false))
     +'</section>';
   S.gridTable=(mode==='table');
   if($('bPsRedo'))$('bPsRedo').onclick=function(){S.pmode='redo';window.scrollTo(0,0);render();};
@@ -12105,22 +12140,7 @@ function renderGrid(all,sub){
       if(!ps.length)row+='<span style="color:var(--fg-3);font-size:11.5px">—</span>';
       ps.forEach(function(p){
         any=true;
-        var as=attemptsFor(p.id),b=bestOf(as),cls='cell',ttl=paperName(p);
-        if(p.na){cls+=' na';ttl+=' — '+p.na;}
-        else if(b){
-          cls+=' '+bandFor(p,b);
-          var dl=deltaFor(p,b),gr=gradeOf(b,p);
-          ttl+=' — '+b.raw+'/'+b.total+' ('+pctOf(b).toFixed(0)+'%)'
-            +(dl===null?', your first Paper '+p.pn:', '+signed(dl,0)+' pts against your average across every Paper '+p.pn+' you have sat')
-            +(gr?', paper grade '+gr.g+(gr.inferred?' (inferred)':''):'');
-        }
-        else ttl+=' — not sat';
-        if(p.legacy)cls+=' legacy';
-        var ex=excFor(p),exAll=ex.q.concat(ex.soft);
-        if(exAll.length)ttl+=' — skip Q'+exAll.join(', Q');
-        row+='<button class="'+cls+'" data-pid="'+esc(p.id)+'" title="'+esc(ttl)+'">P'+esc(p.pn)
-          +(redoDue(as,p)?'<span class="rd"></span>':'')
-          +(exAll.length?'<span class="ex"></span>':'')+'</button>';
+        row+=paperGridCell(p);
       });
       row+='</div></td>';
     }
