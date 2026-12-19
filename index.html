@@ -5819,8 +5819,17 @@ function spScore(pt,q){
 }
 /* the ranked candidates for one phrase. A confirmed mapping is pinned to the
    front at a perfect score rather than mixed in, so the picker can say so. */
+/* Guide codes are identifiers, not words. Keep the existing parent IDs. */
+function spExact(ix,level,text){
+  var code=String(text||'').trim().replace(/^(AHL|SL|HL)\s*/i,'').replace(/\.$/,'').toUpperCase();
+  if(!/^[A-Z]?\d*(?:\.\d+)+$/.test(code))return null;
+  var pt=spAt(ix,code)||spAt(ix,'s:'+code);
+  if(!pt||(level==='SL'&&pt.hl)||(pt.coarse==='sub'&&!spVisible(pt.ref,level)))return null;
+  return pt;
+}
 function specMatch(key,level,phrase,n){
   var ix=spIndex(key);if(!ix)return [];
+  var exact=spExact(ix,level,phrase);if(exact)return [{pt:exact,s:1}];
   var nq=spNorm(phrase);
   if(nq.replace(/[^a-z0-9]/g,'').length<2)return [];
   var q=spQuery(ix,phrase),out=[];
@@ -5893,7 +5902,7 @@ function spIsWide(id){return /^[st]:/.test(String(id||''));}
    above the vague one. */
 function specWide(key,level,phrase,n){
   var ix=spIndex(key);if(!ix)return [];
-  if(spNorm(phrase).replace(/[^a-z0-9]/g,'').length<2)return [];
+  if(spExact(ix,level,phrase)||spNorm(phrase).replace(/[^a-z0-9]/g,'').length<2)return [];
   var q=spQuery(ix,phrase),best={};
   ix.nodes.forEach(function(nd){
     if(level==='SL'&&nd.hl)return;
@@ -6085,6 +6094,7 @@ function mkFromBlock(p,text){
      subject's guide and level; anything that does not resolve is dropped */
   var spc=blank(b.specs),lst=blank(b.lost),tsl=blank(b.tested),six=(spc||lst||tsl)?spIndex(p.subj):null,sids=[];
   function spRes(c){
+    var exact=spExact(six,p.level,c);if(exact)return exact.id;
     c=String(c).trim().replace(/\(.*?\)/g,'').replace(/^(AHL|SL|HL)\s*/i,'').replace(/[^0-9A-Za-z.]/g,'').replace(/\.+$/,'');if(!c)return null;
     var hit=null;[c,'s:'+c,'t:'+c].some(function(k){var q=spAt(six,k);if(q){hit=k;return true;}return false;});
     if(!hit)return null;var q=spAt(six,hit);if(p.level==='SL'&&q&&q.hl)return null;
