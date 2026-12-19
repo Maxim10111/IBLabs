@@ -3104,6 +3104,10 @@ body[data-skin="lab"] .lc.np .ring.npi{border-radius:3px}
 .pq-s .wk b{color:var(--fg);font-weight:500}
 .pq-tp>div{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr) 38px auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
 .pq-tp>div:first-child{border-top:0}
+.pq-tp .pq-sh{display:flex;align-items:center;gap:8px;margin:16px 0 2px;font:600 11px/1.3 var(--f-display);letter-spacing:.09em;text-transform:uppercase;color:var(--fg-2)}
+.pq-tp .pq-sh:first-child{margin-top:4px}
+.pq-tp .pq-sh>i{width:8px;height:8px;border-radius:50%;background:var(--h)}
+.pq-tp .pq-sh+div{border-top:0}
 .pq-tp .nm{display:flex;align-items:baseline;gap:7px;min-width:0}
 .pq-tp .nm>i{width:8px;height:8px;border-radius:50%;background:var(--h);flex:none;align-self:center}
 .pq-tp .nm>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5524,12 +5528,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='210';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.1.0';
+var VER='2.1.1';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -7253,19 +7257,45 @@ function gradeBadge(sub,mocks){
   var hl=sub.level==='HL',weights={aa:hl?[30,30,20]:[40,40],econ:hl?[20,30,30]:[30,40],
     bio:[36,44,hl?24:20],phys:[36,44,hl?24:20],englit:hl?[35,25]:[35,35],
     englanglit:hl?[35,25]:[35,35],langb:[25,50],langab:[25,50]}[sub.key];
-  var groups={},now=parseD(todayISO()),n=0,nA=0;
-  Object.values(firstSittings()).forEach(function(a){
-    var p=S.idx[a.paperId];
-    if(!p||p.subj!==sub.key||p.level!==sub.level||!!p.mock!==mocks||!countable(p)||!(a.total>0)||a.raw==null||!isFinite(+a.raw))return;
-    var lim=gradeLimits(p);if(!lim)return;
+  var now=parseD(todayISO());
+  /* build 210 (Maxim): every subject with marked work gets an estimate.
+     Past papers first (old-syllabus ones too: they have real boundaries),
+     then mocks, then scored practice sessions, each against rough averaged
+     boundaries when its own are missing. The first sitting of a paper that
+     has a mark is the one that counts. */
+  function sittings(wantMock){
+    var by={};
+    S.attempts.forEach(function(a){
+      var p=S.idx[a.paperId];
+      if(!p||p.subj!==sub.key||p.level!==sub.level||!!p.mock!==wantMock||p.na)return;
+      if(!(+a.total>0)||a.raw==null||a.raw===''||!isFinite(+a.raw))return;
+      var cur=by[a.paperId];if(!cur||a.date<cur.a.date)by[a.paperId]={a:a,p:p};
+    });
+    return Object.keys(by).map(function(k){return by[k];});
+  }
+  function practice(){
+    var lim=gradeLimits({subj:sub.key,level:sub.level,year:now.getFullYear(),ses:'',tz:'',pn:'',mock:true});
+    if(!lim)return [];
+    return S.sessions.filter(function(r){
+      return r.subj===sub.key&&r.level===sub.level&&!r.demo&&r.score&&+r.score.total>0&&isFinite(+r.score.raw)&&r.date;
+    }).map(function(r){
+      return {a:{raw:+r.score.raw,total:+r.score.total,date:r.date},p:{pn:'',mock:true,subj:sub.key,year:now.getFullYear()},lim:lim};
+    });
+  }
+  var list=sittings(mocks),src=mocks?'mocks':'papers';
+  if(!list.length&&!mocks){list=sittings(true);src='mocks';}
+  if(!list.length&&!mocks){list=practice();src='practice';}
+  var groups={},n=0,nA=0;
+  list.forEach(function(it){
+    var a=it.a,p=it.p,lim=it.lim||gradeLimits(p);if(!lim)return;
     var m=lim.marks,age=days(parseD(a.date),now),w=Math.pow(0.5,Math.max(0,age||0)/60);
     var component=weights[p.pn-1];
     if(!p.mock&&(p.subj==='bio'||p.subj==='phys')&&p.year<2025)component=[20,hl?36:40,hl?24:20][p.pn-1];
     var g=groups[p.pn]||(groups[p.pn]={sum:0,w:0,weight:0,aw:0});
     g.weight+=(component||1)*w;
-    g.sum+=gradeDecimal(m,pctOf(a))*w;g.w+=w;n++;
-    /* build 209: a different paper total is scaled by percentage, so it is not approximate */
-    if(lim.approx||!weights[p.pn-1]){g.aw+=w;nA++;}
+    g.sum+=gradeDecimal(m,Math.max(0,Math.min(100,+a.raw/+a.total*100)))*w;g.w+=w;n++;
+    /* a different paper total is scaled by percentage, so it is not approximate */
+    if(lim.approx||!component){g.aw+=w;nA++;}
   });
   if(!n)return '';
   var sum=0,total=0,aShare=0;
@@ -7275,11 +7305,14 @@ function gradeBadge(sub,mocks){
   });
   /* approx only when most of the weighted estimate rests on approximate boundaries */
   var approx=aShare/total>0.5;
-  var tip=n+' first sittings. Retakes excluded. Weighted by paper and recency (60-day half-life). Only attempted components count. No coursework.'
-    +(nA?' '+nA+' of '+n+' use approximate boundaries (no per-paper boundaries for that session, or a mock).':'');
+  var what=src==='papers'?'past papers':src==='mocks'?'mocks':'scored practice sessions';
+  var tip=n+' '+what+(src==='practice'?'':', first sittings only')+'. Weighted by paper and recency (60-day half-life). Only attempted components count. No coursework.'
+    +(src!=='papers'&&!mocks?' No past papers marked yet, so this uses your '+what+' against averaged boundaries.':'')
+    +(nA&&src==='papers'?' '+nA+' of '+n+' use approximate boundaries (no per-paper boundaries for that session).':'');
   var score=(sum/total).toFixed(1),fill=score==='8.0'?100:Number(score.slice(-1))*10;
+  var from=!mocks&&src!=='papers'?' <small>from '+(src==='mocks'?'mocks':'practice')+'</small>':'';
   return '<span class="grade-read" title="'+esc(tip)+'" style="--h:'+subjHue(sub.key+sub.level)+';--fill:'+fill+'%">'
-    +'<span class="grade-label">'+(mocks?'Mock estimate':'Estimate')+(approx?' <small>approx</small>':'')+'</span>'
+    +'<span class="grade-label">'+(mocks?'Mock estimate':'Estimate')+(from||(approx?' <small>approx</small>':''))+'</span>'
     +'<b>'+score+'</b><span class="grade-track" aria-hidden="true"></span></span>';
 }
 function inferGrade(pct,tk){
@@ -15720,14 +15753,24 @@ function viewOverview(all){
     'List the topics you dropped marks in when you log a paper and they rank themselves here.','','');
   else{
     function tn(r){var n=r.name.charAt(0).toUpperCase()+r.name.slice(1);return n.length>34?n.slice(0,32)+'…':n;}
-    marks=pq('What is costing me marks?',rk.length>1?'<em>'+esc(tn(rk[0]))+'</em> and <em>'+esc(tn(rk[1]))+'</em> lose the most.':'<em>'+esc(tn(rk[0]))+'</em> loses the most.',
-      'Marks to gain per paper, recent papers counting most, worst first.',
+    /* build 210 (Maxim): grouped by subject, the 3 worst points of each, so
+       one subject with lots of tagged papers cannot crowd out the rest */
+    var bySk={},order=[];
+    rk.forEach(function(r){var k=(r.subj||'')+(r.level||'');if(!bySk[k]){bySk[k]={sk:k,l:[],tot:0};order.push(bySk[k]);}bySk[k].l.push(r);bySk[k].tot+=r.w;});
+    function subOf(k){return (S.cfg.subjects||[]).filter(function(x){return x.key+x.level===k;})[0]||null;}
+    var heads=order.slice(0,2).map(function(g){var su=subOf(g.sk);return '<em>'+esc(tn(g.l[0]))+'</em>'+(su?' in '+esc(shortLabel(su)):'');});
+    marks=pq('What is costing me marks?',(heads.length>1?heads.join(' and ')+' lose the most.':heads[0]+' loses the most.'),
+      'Each subject\u2019s weakest topics, marks to gain per paper, recent papers counting most.',
       '<button class="btn btn-sm btn-q" id="pvSeeAll">Every topic</button>',
-      '<div class="pq-tp">'+rk.slice(0,5).map(function(r){
-        var sh=rtot>0?r.w/rtot*100:0,bw=rk[0].w>0?Math.max(5,r.w/rk[0].w*100):5,o=ownerOf(r);
-        return '<div style="--h:'+(o?subjHue(o.sk):'var(--mark)')+'"><span class="nm"><i></i><span>'+esc(r.name.charAt(0).toUpperCase()+r.name.slice(1))+'</span>'
-          +(o?'<small>'+esc(shortLabel(o.s))+'</small>':'')+'</span><span class="bar"><i style="width:'+bw.toFixed(1)+'%"></i></span><span class="pc">'+Math.round(sh)+'%</span>'
-          +((o&&hub)?'<button class="btn btn-sm btn-q" data-pqgo="'+esc(o.sk)+'">Revise this</button>':'<span></span>')+'</div>';
+      '<div class="pq-tp">'+order.map(function(g){
+        var su=subOf(g.sk),hue=su?subjHue(g.sk):'var(--mark)',top=g.l[0].w;
+        return '<p class="pq-sh" style="--h:'+hue+'"><i></i>'+esc(su?subjLabel(su)+' '+su.level:'Other')+'</p>'
+          +g.l.slice(0,3).map(function(r){
+          var sh=g.tot>0?r.w/g.tot*100:0,bw=top>0?Math.max(5,r.w/top*100):5;
+          return '<div style="--h:'+hue+'"><span class="nm"><i></i><span>'+esc(r.name.charAt(0).toUpperCase()+r.name.slice(1))+'</span></span>'
+            +'<span class="bar"><i style="width:'+bw.toFixed(1)+'%"></i></span><span class="pc" title="share of this subject\u2019s lost marks">'+Math.round(sh)+'%</span>'
+            +((su&&hub)?'<button class="btn btn-sm btn-q" data-pqgo="'+esc(g.sk)+'">Revise this</button>':'<span></span>')+'</div>';
+        }).join('');
       }).join('')+'</div>');
   }
 
@@ -16169,7 +16212,7 @@ function topicRank(from,to,whole){
     Object.keys(e.sks).forEach(function(x){den+=P[x]||0;});
     var per=den>0?e.L/den:0,pf=Math.max(0.6,1-e.nud);
     out.push({name:best,code:e.code,loose:e.loose,w:per*pf,per:per,n:e.n,ln:e.ln,m:e.m,mn:e.mn,est:e.est,
-              g:e.g,t:e.t,tn:e.tn,prn:e.prn,lo:e.lo,hi:e.hi,last:e.last,subs:Object.keys(e.subs)});
+              g:e.g,t:e.t,tn:e.tn,prn:e.prn,lo:e.lo,hi:e.hi,last:e.last,subs:Object.keys(e.subs),subj:e.subj,level:e.level});
   });
   out.sort(function(a,b){return (b.w-a.w)||(b.n-a.n)||(a.name<b.name?-1:1);});
   return out;
