@@ -4412,6 +4412,29 @@ body[data-skin="lab"] #app.nav-in .wkrow>.week{animation-name:labrise}
 }
 @media(max-width:420px){.wkrow{grid-template-columns:1fr}#app .wk-fig .fig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}#app .wk-fig .me-l{margin-top:0}}
 
+/* Grade estimates. The thin track covers the current decimal interval. */
+.grade-read{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 4px;align-items:center;
+  gap:6px 14px;min-width:0;text-align:left;font-family:var(--f-data);color:var(--fg)}
+.grade-label{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px;font-weight:600;line-height:1.2;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3g)}
+.grade-label small{font:500 11px/1.25 var(--f-body);text-transform:none;letter-spacing:0;color:var(--fg-2);border-radius:99px;padding:2px 7px;background:var(--track)}
+.grade-read>b,.pap-sum .grade-read>b{grid-area:1/1/3/2;font:600 34px/1 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:-.055em;margin:0}
+.grade-track{height:100%;border-radius:99px;background:var(--track)}
+.grade-track:before{content:"";display:block;border-radius:inherit;height:100%;width:var(--fill);background:var(--h);box-shadow:0 0 10px color-mix(in srgb,var(--h) 34%,transparent)}
+.lc>.grade-read{grid-column:1/-1;align-self:end;border-top:1px solid var(--glass-line);padding:13px 0 3px;margin-top:3px}
+#app .pap-sum:has(.grade-read){align-items:center}
+.pap-sum>.grade-read,.sec>.grade-read{width:min(100%,246px);padding:13px 18px;border-radius:16px;border:1px solid var(--glass-line);
+  background:linear-gradient(100deg,color-mix(in srgb,var(--h) 10%,transparent),transparent),var(--s-e1);box-shadow:var(--e1)}
+.sec>.grade-read{margin:0 0 16px}
+@media(min-width:1100px){
+  #app .launch:not(.two):has(.grade-read){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  #app .lc:has(.grade-read) .fig{display:flex;flex-wrap:wrap;gap:3px 10px}
+  .lc>.grade-read{margin-top:10px;padding:11px 0 0;column-gap:16px}
+  .grade-read>b{font-size:31px}
+  .pap-sum>.grade-read,.sec>.grade-read{width:100%}
+}
+
 /* background (Lab look): a slow drifting glow that brightens as today's
    study nears the day's goal and turns calm blue on a break, plus grid lines
    that light up near the pointer. Paused when the window is not in front,
@@ -5168,12 +5191,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='210';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.4';
+var VER='2.0.5';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -6918,7 +6941,10 @@ function gradeBadge(sub,mocks){
   });
   var tip=n+' first sittings. Retakes excluded. Weighted by paper and recency (60-day half-life). Only attempted components count. No coursework.'
     +(approx?' Includes approximate boundaries or scaled marks.':'');
-  return '<span class="when" title="'+esc(tip)+'">'+(mocks?'Mock estimate':'Estimate')+' <b>~'+(sum/total).toFixed(1)+'</b>'+(approx?' · approx':'')+'</span>';
+  var score=(sum/total).toFixed(1),fill=score==='8.0'?100:Number(score.slice(-1))*10;
+  return '<span class="grade-read" title="'+esc(tip)+'" style="--h:'+subjHue(sub.key+sub.level)+';--fill:'+fill+'%">'
+    +'<span class="grade-label">'+(mocks?'Mock estimate':'Estimate')+(approx?' <small>approx</small>':'')+'</span>'
+    +'<b>'+score+'</b><span class="grade-track" aria-hidden="true"></span></span>';
 }
 function inferGrade(pct,tk){
   var c=inferCuts(tk);if(!c)return null;
@@ -11125,7 +11151,7 @@ function viewToday(all){
         +'<span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="tr" cx="30" cy="30" r="24"/>'
         +'<circle class="fl" cx="30" cy="30" r="24"/></svg><b>'+hShort(lh.wk)+'<small>'+(lh.wk<60?'m':'h')+'</small><em>this wk</em></b></span>'
         +'<span class="fig"><span class="big">'+(lh.tot?hmRich(lh.tot)+'<small> total</small>':'<small>no time yet</small>')+'</span>'
-        +estimate+(lastAny?'<span class="when">'+esc('studied '+(lt===1?'1d ago':staleText(lt)))+'</span>':'')+'</span>'
+        +(lastAny?'<span class="when">'+esc('studied '+(lt===1?'1d ago':staleText(lt)))+'</span>':'')+'</span>'+estimate
         +'</button>';
       return;
     }
@@ -11164,7 +11190,7 @@ function viewToday(all){
       +'<span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="tr" cx="30" cy="30" r="24"/>'
       +'<circle class="fl" cx="30" cy="30" r="24"/></svg><b><span data-pc>'+pp+'</span><small>%</small></b></span>'
       +'<span class="fig"><span class="big"><span data-n>'+m.n+'</span><small> / '+m.tot+' papers</small></span>'
-      +estimate+'<span class="when">'+esc(hub?(mins?hm(mins)+' studied':'nothing logged yet'):staleText(m.stale))+'</span></span>'
+      +'<span class="when">'+esc(hub?(mins?hm(mins)+' studied':'nothing logged yet'):staleText(m.stale))+'</span></span>'+estimate
       +'</button>';
   });
   /* build 89: room for EE, interview prep or anything else, in the same slim bar */
