@@ -6898,11 +6898,11 @@ function gradeBadge(sub,mocks){
     bio:[36,44,hl?24:20],phys:[36,44,hl?24:20],englit:hl?[35,25]:[35,35],
     englanglit:hl?[35,25]:[35,35],langb:[25,50],langab:[25,50]}[sub.key];
   var groups={},approx=false,now=parseD(todayISO()),n=0;
-  S.attempts.forEach(function(a){
+  Object.values(firstSittings()).forEach(function(a){
     var p=S.idx[a.paperId];
     if(!p||p.subj!==sub.key||p.level!==sub.level||!!p.mock!==mocks||!countable(p)||!(a.total>0)||a.raw==null||!isFinite(+a.raw))return;
     var lim=gradeLimits(p);if(!lim)return;
-    var m=lim.marks,age=days(parseD(a.date),now),w=Math.pow(0.5,Math.max(0,age||0)/90);
+    var m=lim.marks,age=days(parseD(a.date),now),w=Math.pow(0.5,Math.max(0,age||0)/60);
     var component=weights[p.pn-1];
     if(!p.mock&&(p.subj==='bio'||p.subj==='phys')&&p.year<2025)component=[20,hl?36:40,hl?24:20][p.pn-1];
     var g=groups[p.pn]||(groups[p.pn]={sum:0,w:0,weight:0});
@@ -6916,7 +6916,7 @@ function gradeBadge(sub,mocks){
     var g=groups[pn],weight=g.weight/g.w;
     sum+=g.sum/g.w*weight;total+=weight;
   });
-  var tip=n+' scored attempts. Weighted by paper and recency (90-day half-life). Only attempted components count. No coursework.'
+  var tip=n+' first sittings. Retakes excluded. Weighted by paper and recency (60-day half-life). Only attempted components count. No coursework.'
     +(approx?' Includes approximate boundaries or scaled marks.':'');
   return '<span class="when" title="'+esc(tip)+'">'+(mocks?'Mock estimate':'Estimate')+' <b>~'+(sum/total).toFixed(1)+'</b>'+(approx?' · approx':'')+'</span>';
 }
