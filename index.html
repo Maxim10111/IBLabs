@@ -7104,7 +7104,7 @@ function gradeBadge(sub,mocks){
   var hl=sub.level==='HL',weights={aa:hl?[30,30,20]:[40,40],econ:hl?[20,30,30]:[30,40],
     bio:[36,44,hl?24:20],phys:[36,44,hl?24:20],englit:hl?[35,25]:[35,35],
     englanglit:hl?[35,25]:[35,35],langb:[25,50],langab:[25,50]}[sub.key];
-  var groups={},approx=false,now=parseD(todayISO()),n=0;
+  var groups={},now=parseD(todayISO()),n=0,nA=0;
   Object.values(firstSittings()).forEach(function(a){
     var p=S.idx[a.paperId];
     if(!p||p.subj!==sub.key||p.level!==sub.level||!!p.mock!==mocks||!countable(p)||!(a.total>0)||a.raw==null||!isFinite(+a.raw))return;
@@ -7112,19 +7112,22 @@ function gradeBadge(sub,mocks){
     var m=lim.marks,age=days(parseD(a.date),now),w=Math.pow(0.5,Math.max(0,age||0)/60);
     var component=weights[p.pn-1];
     if(!p.mock&&(p.subj==='bio'||p.subj==='phys')&&p.year<2025)component=[20,hl?36:40,hl?24:20][p.pn-1];
-    var g=groups[p.pn]||(groups[p.pn]={sum:0,w:0,weight:0});
+    var g=groups[p.pn]||(groups[p.pn]={sum:0,w:0,weight:0,aw:0});
     g.weight+=(component||1)*w;
     g.sum+=gradeDecimal(m,pctOf(a))*w;g.w+=w;n++;
-    if(lim.approx||m[0]!==+a.total||!weights[p.pn-1])approx=true;
+    /* build 209: a different paper total is scaled by percentage, so it is not approximate */
+    if(lim.approx||!weights[p.pn-1]){g.aw+=w;nA++;}
   });
   if(!n)return '';
-  var sum=0,total=0;
+  var sum=0,total=0,aShare=0;
   Object.keys(groups).forEach(function(pn){
     var g=groups[pn],weight=g.weight/g.w;
-    sum+=g.sum/g.w*weight;total+=weight;
+    sum+=g.sum/g.w*weight;total+=weight;aShare+=g.aw/g.w*weight;
   });
+  /* approx only when most of the weighted estimate rests on approximate boundaries */
+  var approx=aShare/total>0.5;
   var tip=n+' first sittings. Retakes excluded. Weighted by paper and recency (60-day half-life). Only attempted components count. No coursework.'
-    +(approx?' Includes approximate boundaries or scaled marks.':'');
+    +(nA?' '+nA+' of '+n+' use approximate boundaries (no per-paper boundaries for that session, or a mock).':'');
   var score=(sum/total).toFixed(1),fill=score==='8.0'?100:Number(score.slice(-1))*10;
   return '<span class="grade-read" title="'+esc(tip)+'" style="--h:'+subjHue(sub.key+sub.level)+';--fill:'+fill+'%">'
     +'<span class="grade-label">'+(mocks?'Mock estimate':'Estimate')+(approx?' <small>approx</small>':'')+'</span>'
