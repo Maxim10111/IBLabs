@@ -3929,6 +3929,43 @@ body[data-skin="lab"] .btn-p:has(svg)::before{display:none}
 
 @media(min-width:761px){body.pap-on #app,body.plan-on #app{padding-bottom:0}body.pap-on .shell,body.plan-on .shell{padding-bottom:12px}}
 
+/* Progress • cumulative hours */
+#pvTimeline:not(:empty){margin-top:12px}
+#pvTimeline .pq{border-radius:18px;background:var(--s-e1);box-shadow:var(--e1)}
+.rev-head,.rev-dates,.rev-key,.rev-key button,.rev-scale{display:flex;align-items:center;justify-content:space-between}
+.rev-head{gap:12px;align-items:flex-start}
+.rev-head>b{white-space:nowrap;border-radius:99px;padding:6px 12px;background:var(--accent-soft);color:var(--accent);font:600 12px var(--f-data)}
+.rev-chart{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;margin:24px 4px 18px 0;color:var(--fg-3g);font:500 11px var(--f-data)}
+.rev-scale{align-items:flex-end;flex-direction:column}
+.rev-plot{position:relative;height:clamp(195px,22vw,264px)}
+.rev-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:pan-y;cursor:crosshair}
+.rev-guide{pointer-events:none}
+.rev-guide circle{filter:drop-shadow(0 0 5px var(--fg-3))}
+.rev-guide g{filter:drop-shadow(0 4px 10px rgba(0,0,0,.15))}
+.rev-guide text{font:600 13px var(--f-data);fill:var(--fg)}
+.rev-guide text:nth-of-type(2){font-weight:400;fill:var(--fg-3g)}
+.rev-dates,.rev-chart input{grid-column:2}
+.rev-chart input[type=range]{appearance:none;margin:4px 0 0;width:100%;height:28px;min-height:0;cursor:pointer;border:0;padding:0;box-shadow:none;
+  background:linear-gradient(var(--line-2),var(--line-2)) center/100% 3px no-repeat}
+.rev-chart input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.rev-chart input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.rev-key{gap:6px;flex-wrap:wrap;justify-content:flex-start}
+.rev-key button{border:1px solid color-mix(in srgb,var(--h) 25%,var(--glass-line));border-radius:99px;padding:9px 10px;gap:6px;font:500 12px var(--f-body);cursor:pointer;color:var(--fg-2);background:color-mix(in srgb,var(--h) 6%,transparent)}
+.rev-key button:before{content:"";border-radius:50%;width:8px;height:8px;flex:none;background:var(--h)}
+.rev-key button[aria-pressed=false]{opacity:.54;background:none;border-color:var(--line-2)}
+.rev-key button:hover{border-color:var(--h)}
+.rev-key b{font:600 12px var(--f-data);white-space:nowrap;color:var(--fg)}
+@media(prefers-reduced-motion:no-preference){
+  .rev-draw{animation:rev-in .65s var(--ease)}
+  .rev-key button{transition:opacity var(--t-fast),border-color var(--t-fast)}
+}
+@keyframes rev-in{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@media(max-width:600px){
+  .rev-key{display:grid;align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 6px}
+  .rev-key button{display:grid;align-content:center;grid-template-columns:8px minmax(0,1fr);gap:2px 7px;text-align:left;border-radius:16px}
+  .rev-key b{grid-column:2}.rev-key span{overflow-wrap:anywhere}
+}
+
 /* build 135: wide sheets on a desktop: two columns, buttons pinned */
 .wfoot .srcline{flex-basis:100%;margin-top:4px}
 @media(min-width:860px){
@@ -5168,12 +5205,12 @@ var ACCENTS={
   rust:    {name:'Rust',    l:['#9c4420','#7d361a','#f2ddd2'], d:['#e08a63','#eaa98b','#3a2118']},
   graphite:{name:'Graphite',l:['#4a4a52','#3a3a41','#e2e2e6'], d:['#9aa6ab','#b6c0c4','#2a3034']}
 };
-var BUILD='209';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
+var BUILD='210';  /* bumped on each publish, shown in Settings so a stale cache is obvious */
 /* build 205 (Maxim): the label people see is a version A.B.C. C goes up for a
    small fix, B for a bigger change, A for an overhaul or a new feature. BUILD
    stays a plain counter, one per publish, for everything that compares builds
    (bug reports, the Admin page, "don't ask again for this build"). */
-var VER='2.0.4';
+var VER='2.0.5';
 function verLbl(){return 'version '+VER+' (build '+BUILD+')';}
 var OLD_NAME='Paper Bank';
 var DEF_PREFS={name:'IB Labs',accent:'teal',theme:'lab',tab:'today',
@@ -13530,47 +13567,71 @@ function pvTimeline(host,subs,from,to){
     });
   }
   if(!peak)return;
-  var top=Math.max(1,Math.ceil(peak/60)),axis='',lines='',legend='';
-  function x(j){return (j*1000/length).toFixed(2);}
-  function y(m){return (196-192*m/(60*top)).toFixed(2);}
-  [0,0.5,1].forEach(function(f){
-    axis+='<line x1="0" x2="1000" y1="'+y(f*60*top)+'" y2="'+y(f*60*top)+'" stroke="var(--line-2)"/>';
-  });
+  var top=Math.max(1,Math.ceil(peak/60)),fills='',lines='',legend='';
+  function x(j){return (j*1000/length).toFixed(3);}
+  function y(m){return (236-232*m/(60*top)).toFixed(3);}
   series.forEach(function(s,j){
-    var hue=subjHue(s.key),path='M0 196';
-    s.values.forEach(function(v,k){
-      if(k&&v!==s.values[k-1])path+='H'+x(k-0.5)+'V'+y(v);
-    });
-    lines+='<path d="'+path+'H1000" fill="none" stroke="'+hue+'" stroke-width="2.5" vector-effect="non-scaling-stroke"/>';
-    legend+='<button type="button" class="btn btn-sm" aria-pressed="true" style="border-left:4px solid '+hue+'">'+esc(s.name)+' <b></b></button>';
+    var hue=subjHue(s.key),v=s.values,path='M0 236';
+    /* The smaller adjacent gain bounds both handles inside each day's
+       interval. Flat days have horizontal tangents at both ends. */
+    function slope(k){return k&&k<length?Math.min(v[k]-v[k-1],v[k+1]-v[k]):0;}
+    for(var k=1;k<=length;k++){
+      if(v[k]===v[k-1]){path+='H'+x(k);continue;}
+      path+='C'+x(k-2/3)+' '+y(v[k-1]+slope(k-1)/3)+' '+x(k-1/3)+' '+y(v[k]-slope(k)/3)+' '+x(k)+' '+y(v[k]);
+    }
+    fills+='<linearGradient id="revFill'+j+'" x2="0" y2="100%"><stop stop-color="'+hue+'" stop-opacity=".13"/>'
+      +'<stop offset="1" stop-color="'+hue+'" stop-opacity="0"/></linearGradient>'
+      +'<path class="rev-area" d="'+path+' V236 H0Z" fill="url(#revFill'+j+')"/>';
+    lines+='<path class="rev-line" d="'+path+'" fill="none" stroke="'+hue+'" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+    legend+='<button type="button" aria-pressed="true" style="--h:'+hue+'"><span>'+esc(s.name)+'</span> <b></b></button>';
   });
-  host.innerHTML='<section class="pv-card pq"><p class="pq-q">Cumulative revision hours</p>'
-    +'<p class="pq-sub">Papers and revision since '+esc(dmy(from))+', excluding homework. Select subjects to hide or show them.</p>'
-    +'<div style="display:flex;gap:10px;margin:14px 0"><div class="num" style="display:flex;flex-direction:column;justify-content:space-between;font-size:12px">'
-    +'<span>'+top+'h</span><span>'+top/2+'h</span><span>0h</span></div>'
-    +'<svg style="flex:1;min-width:0;height:200px;touch-action:pan-y" role="img" aria-label="Cumulative revision by subject" viewBox="0 0 1000 200" preserveAspectRatio="none">'
-    +axis+lines+'<line stroke="var(--fg-3)" stroke-dasharray="4 4" y2="200"/></svg></div>'
-    +'<input type="range" aria-label="Revision through date" min="1" max="'+length+'" value="'+length+'" style="width:100%;accent-color:var(--accent)">'
-    +'<div class="pq-sub" style="display:flex;justify-content:space-between"><span>'+esc(dmy(from))+'</span><b></b><span>'+esc(dmy(to))+'</span></div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">'+legend+'</div></section>';
-  var slider=host.querySelector('input'),cursor=host.querySelector('line:last-child'),svg=host.querySelector('svg');
-  var buttons=host.querySelectorAll('button'),paths=svg.querySelectorAll('path');
-  function read(){
-    var at=+slider.value,label=dmy(tkAdd(from,at-1));
+  host.innerHTML='<section class="pv-card pq"><div class="rev-head"><div><p class="pq-q">Cumulative revision hours</p>'
+    +'<p class="pq-sub">Papers and revision since '+esc(dmy(from))+', excluding homework.</p></div><b></b></div>'
+    +'<div class="rev-chart"><div class="rev-scale"><span>'+top+'h</span><span>'+top/2+'h</span><span>0h</span></div>'
+    +'<div class="rev-plot"><svg role="img" aria-label="Cumulative revision hours by subject" viewBox="0 0 1000 240" preserveAspectRatio="none">'
+    +'<g stroke="var(--line-2)" opacity=".48"><line y1="120" x2="1000" y2="120"/><line y1="236" x2="1000" y2="236"/></g>'
+    +'<g class="rev-draw">'+fills+lines+'</g></svg>'
+    +'<svg class="rev-guide" aria-hidden="true"><line y2="100%" stroke="var(--fg-3)" stroke-dasharray="3 4"/>'
+    +'<circle r="5" stroke="var(--surface)" stroke-width="2"/><g><rect width="184" height="59" rx="12" fill="var(--surface)" stroke="var(--line-2)"/>'
+    +'<text x="13" y="23"></text><text x="13" y="45"></text><text x="171" y="45" text-anchor="end"></text></g></svg></div>'
+    +'<input type="range" aria-label="Revision through date" min="1" max="'+length+'" value="'+length+'">'
+    +'<div class="rev-dates"><span>'+esc(dmy(from))+'</span><span>'+(length>1?esc(dmy(to)):'')+'</span></div></div>'
+    +'<div class="rev-key" role="group" aria-label="Show or hide subjects">'+legend+'</div></section>';
+  var slider=host.querySelector('input'),svg=host.querySelector('svg'),guide=host.querySelector('.rev-guide');
+  var buttons=host.querySelectorAll('button'),paths=svg.querySelectorAll('.rev-line'),areas=svg.querySelectorAll('.rev-area');
+  function read(pointerY){
+    var at=+slider.value,label=dmy(tkAdd(from,at-1)),nearest=-1,dist=Infinity;
     slider.setAttribute('aria-valuetext',label);host.querySelector('b').textContent=label;
-    cursor.setAttribute('x1',x(at));cursor.setAttribute('x2',x(at));
-    series.forEach(function(s,j){buttons[j].querySelector('b').textContent=hm(s.values[at]);});
+    series.forEach(function(s,j){
+      buttons[j].querySelector('b').textContent=hm(s.values[at]);
+      var d=Math.abs(pointerY-y(s.values[at]));
+      if(d<dist&&buttons[j].getAttribute('aria-pressed')==='true'){nearest=j;dist=d;}
+    });
+    guide.style.visibility=nearest<0?'hidden':'visible';
+    if(nearest<0)return;
+    var s=series[nearest],mins=s.values[at],px=guide.clientWidth*at/length,py=guide.clientHeight*y(mins)/240;
+    var cursor=guide.querySelector('line'),dot=guide.querySelector('circle'),tip=guide.querySelector('g'),txt=tip.querySelectorAll('text');
+    cursor.setAttribute('x1',px);cursor.setAttribute('x2',px);
+    dot.setAttribute('cx',px);dot.setAttribute('cy',py);dot.setAttribute('fill',subjHue(s.key));
+    txt[0].textContent=spShort(s.name,20);txt[1].textContent=label;txt[2].textContent=hm(mins);
+    var tx=px+200<guide.clientWidth?px+12:Math.max(0,px-196);
+    tip.setAttribute('transform','translate('+tx+','+(py>78?py-72:py+13)+')');
   }
   buttons.forEach(function(b,j){b.onclick=function(){
     var hide=b.getAttribute('aria-pressed')==='true';
-    b.setAttribute('aria-pressed',String(!hide));b.style.opacity=hide?'0.55':'1';
-    paths[j].style.display=hide?'none':'';
+    b.setAttribute('aria-pressed',String(!hide));
+    paths[j].style.display=areas[j].style.display=hide?'none':'';
+    read();
   };});
   svg.onpointermove=svg.onpointerdown=function(ev){
     var rect=svg.getBoundingClientRect();
-    slider.value=Math.max(1,Math.ceil((ev.clientX-rect.left)*length/rect.width));read();
+    slider.value=Math.max(1,Math.ceil((ev.clientX-rect.left)*length/rect.width));
+    read((ev.clientY-rect.top)*240/rect.height);
   };
-  slider.oninput=read;read();
+  svg.onpointerleave=function(){guide.style.visibility='hidden';};
+  slider.oninput=function(){read(0);};
+  slider.onblur=slider.onchange=svg.onpointerleave;
+  read();
 }
 function viewOverview(all){
   var rf=rangeFrom(),rt=rangeTo(),rp=rangePrev(),nD=rangeDays(),today=todayISO(),subs=S.cfg.subjects||[],
