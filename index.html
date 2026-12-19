@@ -4729,6 +4729,192 @@ body.bgx-still .bgx-glow,body.bgx-still .bgx-calm{animation-play-state:paused}
 
 <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true" focusable="false"><defs><filter id="ringGlow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="2.4" result="b"/><feComponentTransfer in="b" result="g"><feFuncA type="linear" slope="0.75"/></feComponentTransfer><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>
 <script>
+/* ---------- build 209: data safety (Maxim, 2026-12-19) ----------
+   This script runs before the main app and works on the raw database, so it
+   still works when a build is broken.
+   - The first time a new build loads on an account, it copies everything that
+     account has stored (config + attempts, sessions, blocks, tasks, flags,
+     syllabus) into a snapshot BEFORE the new build runs. Snapshots live in the
+     account's private store: data/users/<id>/store/snaps (an index document
+     plus the snapshot split into parts).
+   - The last 3 build snapshots are kept. The oldest is only removed once the
+     new build has loaded cleanly, so a bad build can never push out good copies.
+   - Restore puts back every document in the snapshot and deletes nothing, so
+     anything logged since is kept. It snapshots the current state first, so a
+     restore can itself be undone.
+   - Safe mode: if the main script fails to start, or boot throws, a bare
+     recovery screen offers the same restore. */
+(function(){
+  var C={db:null,uid:null},COLS=['attempts','sessions','events','tasks','meta','spec'];
+  var PART=200000,KEEP=3,KEEP_PRE=2;
+  function base(){return 'data/users/'+C.uid;}
+  function plain(d){return JSON.parse(JSON.stringify(d));}
+  function cached(s){return !!(s&&s.metadata&&s.metadata.fromCache);}
+  async function ctx(){
+    if(C.db&&C.uid)return C;
+    if(!window.claude||!claude.use)return null;
+    var db=null,u=null,id=null;
+    try{db=await claude.use('db');}catch(e){}
+    try{u=await claude.use('user');}catch(e){}
+    if(!db||!u)return null;
+    try{id=await u.id();}catch(e){}
+    if(!id)return null;
+    C.db=db;C.uid=id;return C;
+  }
+  function idxRef(){return C.db.doc(base()+'/store/snaps/index');}
+  function partRef(id,n){return C.db.doc(base()+'/store/snaps/'+id+'_'+n);}
+  async function idxGet(){
+    var s=await idxRef().get();
+    if(cached(s)&&!s.exists)throw new Error('offline');
+    var d=s.exists?plain(s.data()):{};
+    if(!Array.isArray(d.list))d.list=[];
+    return d;
+  }
+  async function readAll(){
+    var out={v:1,cfg:null,cols:{}};
+    var cs=await C.db.doc(base()+'/config').get();
+    if(cached(cs))throw new Error('offline');
+    out.cfg=cs.exists?plain(cs.data()):null;
+    for(var i=0;i<COLS.length;i++){
+      var sn=await C.db.collection(base()+'/store/'+COLS[i]).get(),m={};
+      if(cached(sn))throw new Error('offline');
+      sn.docs.forEach(function(d){m[d.id]=plain(d.data());});
+      out.cols[COLS[i]]=m;
+    }
+    return out;
+  }
+  function counts(d){
+    var n={};COLS.forEach(function(k){n[k]=Object.keys((d.cols&&d.cols[k])||{}).length;});return n;
+  }
+  function empty(d){return !d.cfg&&COLS.every(function(k){return !Object.keys(d.cols[k]).length;});}
+  async function take(kind,build,idx){
+    var d=await readAll();
+    if(empty(d))return null;
+    var s=JSON.stringify(d),id='s'+Date.now().toString(36),n=Math.ceil(s.length/PART);
+    for(var i=0;i<n;i++)await partRef(id,i).set({p:s.slice(i*PART,(i+1)*PART)});
+    idx=idx||await idxGet();
+    var e={id:id,at:Date.now(),build:String(build||''),kind:kind,parts:n,n:counts(d),ok:kind==='build'?0:1};
+    idx.list.push(e);
+    await idxRef().set(idx);
+    return e;
+  }
+  async function load(id){
+    var idx=await idxGet(),e=idx.list.filter(function(x){return x.id===id;})[0];
+    if(!e)throw new Error('That snapshot is gone.');
+    var s='';
+    for(var i=0;i<e.parts;i++){
+      var p=await partRef(id,i).get();
+      if(!p.exists)throw new Error('Part of that snapshot is missing.');
+      s+=p.data().p;
+    }
+    return {e:e,d:JSON.parse(s)};
+  }
+  /* new build on this account: copy what the previous build left, once */
+  async function before(build){
+    if(!await ctx())return;
+    var idx=await idxGet();
+    if(idx.seen===String(build))return;
+    await take('build',idx.seen||'',idx);
+    idx=await idxGet();idx.seen=String(build);
+    await idxRef().set(idx);
+  }
+  /* the new build loaded cleanly: its snapshot counts, and only now does the
+     oldest beyond the last 3 go */
+  async function confirm(build){
+    if(!await ctx())return;
+    var idx=await idxGet(),drop=[];
+    if(idx.seen!==String(build))return;
+    idx.list.forEach(function(e){e.ok=1;});
+    ['build','pre'].forEach(function(k){
+      var l=idx.list.filter(function(e){return e.kind===k;}).sort(function(a,b){return b.at-a.at;});
+      drop=drop.concat(l.slice(k==='build'?KEEP:KEEP_PRE));
+    });
+    if(!drop.length){await idxRef().set(idx);return;}
+    var ids={};drop.forEach(function(e){ids[e.id]=1;});
+    idx.list=idx.list.filter(function(e){return !ids[e.id];});
+    await idxRef().set(idx);
+    for(var i=0;i<drop.length;i++)for(var j=0;j<drop[i].parts;j++){try{await partRef(drop[i].id,j).delete();}catch(e){}}
+  }
+  async function list(){
+    if(!await ctx())return null;
+    return (await idxGet()).list.slice().sort(function(a,b){return b.at-a.at;});
+  }
+  async function restore(id){
+    if(!await ctx())throw new Error('Your account store is not available here.');
+    var got=await load(id),d=got.d;
+    /* the state right now first, so this restore can be undone */
+    await take('pre',window.BUILD||'');
+    if(d.cfg)await C.db.doc(base()+'/config').set(d.cfg);
+    for(var i=0;i<COLS.length;i++){
+      var m=(d.cols&&d.cols[COLS[i]])||{},ks=Object.keys(m),col=C.db.collection(base()+'/store/'+COLS[i]);
+      for(var j=0;j<ks.length;j+=20)
+        await Promise.all(ks.slice(j,j+20).map(function(k){return col.doc(k).set(m[k]);}));
+    }
+    /* the browser copy would otherwise be shown first */
+    try{localStorage.removeItem('ibpb.v1');}catch(e){}
+    return got.e;
+  }
+  function when(t){
+    var d=new Date(t);
+    return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+', '
+      +d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+  }
+  function what(e){
+    var n=e.n||{};
+    return (n.attempts||0)+' papers, '+(n.sessions||0)+' sessions, '+(n.events||0)+' blocks, '+(n.tasks||0)+' tasks';
+  }
+  function label(e){
+    return e.kind==='pre'?'Just before a restore':(e.build?'Saved by build '+e.build:'Saved by an earlier build');
+  }
+  /* safe mode: plain DOM, no app code */
+  var shown=false;
+  async function safe(err){
+    if(shown)return;shown=true;
+    try{console.error('IB Labs safe mode',err);}catch(e){}
+    var w=document.createElement('div');
+    w.setAttribute('role','dialog');w.setAttribute('aria-label','Recover your data');
+    w.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#0f1412;color:#e8efe9;font:15px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;overflow:auto;padding:40px 20px';
+    w.innerHTML='<div style="max-width:560px;margin:0 auto"><h1 style="font-size:24px;margin:0 0 8px">Something went wrong loading IB Labs</h1>'
+      +'<p style="color:#a9b8ae;margin:0 0 20px">Your data is still saved. You can try again, or put your data back from a snapshot taken before an update.</p>'
+      +'<button type="button" id="ibsRetry" style="font:inherit;padding:10px 16px;border-radius:999px;border:1px solid #3a4a40;background:#1b2520;color:inherit;cursor:pointer">Try loading again</button>'
+      +'<div id="ibsList" style="margin-top:24px;color:#a9b8ae">Looking for snapshots…</div></div>';
+    document.body.appendChild(w);
+    document.getElementById('ibsRetry').onclick=function(){location.reload();};
+    var box=document.getElementById('ibsList');
+    var l=null;try{l=await list();}catch(e){}
+    if(!l||!l.length){box.textContent=l?'No snapshots yet.':'Your account store could not be reached here.';return;}
+    box.innerHTML='';
+    l.forEach(function(e){
+      var r=document.createElement('div');
+      r.style.cssText='display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid #26332b';
+      var t=document.createElement('div'),b=document.createElement('button');
+      var t1=document.createElement('div'),t2=document.createElement('div');
+      t1.textContent=when(e.at)+' · '+label(e);t1.style.color='#e8efe9';t2.textContent=what(e);t2.style.fontSize='13px';
+      t.appendChild(t1);t.appendChild(t2);
+      b.type='button';b.textContent='Restore';
+      b.style.cssText='font:inherit;padding:8px 14px;border-radius:999px;border:1px solid #2f8a5f;background:#163a2a;color:#7fe0ad;cursor:pointer;flex:none';
+      b.onclick=async function(){
+        if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to restore';return;}
+        b.disabled=true;b.textContent='Restoring…';
+        try{await restore(e.id);b.textContent='Restored';setTimeout(function(){location.reload();},600);}
+        catch(x){b.disabled=false;b.dataset.sure='';b.textContent='Restore';alertBox(box,x);}
+      };
+      r.appendChild(t);r.appendChild(b);box.appendChild(r);
+    });
+  }
+  function alertBox(box,x){
+    var p=document.createElement('p');p.style.color='#f2a7a0';
+    p.textContent='That did not work: '+((x&&x.message)||x)+'. Nothing was changed.';box.prepend(p);
+  }
+  window.IBSAFE={before:before,confirm:confirm,list:list,restore:restore,safe:safe,when:when,what:what,label:label};
+  /* the main script sets __ibMain as its last line before boot(). If it never
+     ran (a syntax error, a crash at the top level), show safe mode. */
+  window.addEventListener('DOMContentLoaded',function(){
+    if(!window.__ibMain)safe(new Error('main script did not run'));
+  });
+})();
+</script>
+<script>
 /* ---------- subject catalogue ---------- */
 var P=function(n,marks,mins,x){var o={n:n,marks:marks,mins:mins};if(x)for(var k in x)o[k]=x[k];return o;};
 var SCI_OLD={HL:[P('1',40,60,{kind:'MCQ'}),P('2',72,135),P('3',45,75,{opt:1})],SL:[P('1',30,45,{kind:'MCQ'}),P('2',50,75),P('3',35,60,{opt:1})]};
@@ -9533,6 +9719,11 @@ async function boot(){
     if(local.view)S.view=local.view;if(local.active)S.active=local.active;
     applyPrefs();
   }else local=null;
+  /* build 209: snapshot what the previous build left before this one touches it */
+  if(db&&S.uid&&window.IBSAFE){
+    try{await Promise.race([IBSAFE.before(BUILD),new Promise(function(r){setTimeout(r,20000);})]);}
+    catch(e){console.warn('snapshot',e);}
+  }
   if(db){
     S.db=db;
     try{
@@ -9598,6 +9789,8 @@ async function boot(){
   if(labNew)setTimeout(function(){toast('IB Labs now opens in its own style',{act:'Change it',fn:function(){openPrefs('look');}});},900);
   usageBoot();
   dkBoot();
+  /* build 209: loaded cleanly, so this build's snapshot counts */
+  if(S.db&&S.uid&&window.IBSAFE)setTimeout(function(){IBSAFE.confirm(BUILD).catch(function(e){console.warn('snapshot',e);});},15000);
 }
 
 /* ---------- build 151: the desktop app ----------
@@ -10370,7 +10563,7 @@ function phMore(rest){
       +(groupLive()?'':row('phGroup','users','Group'))
       +(S.isOwner&&S.db?row('phAdmin','users','Admin',S.view==='admin'):'')
     +'</div>'
-    +(S.db&&S.uid?'<div class="ph-g" style="margin-top:12px">'+row('phBug','bug','Report a bug or idea')+'</div>':'')
+    +(S.db&&S.uid?'<div class="ph-g" style="margin-top:12px">'+row('phBug','bug','Report a bug or idea')+row('phRestore','save','Lost data? Restore')+'</div>':'')
     +'</div></div>';
   scrimClose('scrimPM');
   $('bPMx').onclick=closeSheet;
@@ -10385,6 +10578,7 @@ function phMore(rest){
   if($('phAdmin'))$('phAdmin').onclick=function(){closeSheet();S.view='admin';window.scrollTo(0,0);render();};
   if($('phGroup'))$('phGroup').onclick=function(){closeSheet();S.view='group';window.scrollTo(0,0);render();};
   if($('phBug'))$('phBug').onclick=function(){closeSheet();bugArm();};
+  if($('phRestore'))$('phRestore').onclick=function(){closeSheet();openRestore();};
 }
 /* drag a sheet down to put it away. Only where tapping outside it would also
    close it (scrimClose wired the scrim), so a sheet that guards its unsaved
@@ -10498,6 +10692,7 @@ function renderSide(all){
       +(S.isOwner&&S.db?'<button class="dd-i" id="bAdmin">'+ic('users','ic-s')+'<span class="nm">Admin</span></button>':'')
       +(S.db&&S.uid?'<div class="dd-sep"></div><button class="dd-i" id="bBug" title="Or press '+bugKeyLbl()+' anywhere to capture straight away">'+ic('bug','ic-s')
         +'<span class="nm">Report a bug or idea</span><kbd class="qlk dd-k">'+bugKeyLbl()+'</kbd></button>':'')
+      +(S.db&&S.uid?'<button class="dd-i" id="bRestore">'+ic('save','ic-s')+'<span class="nm">Lost data? Restore</span></button>':'')
     +'</div></div>';
   $('bMore').onclick=function(e){e.stopPropagation();toggleDD('ddMore');};
   $('bSetup').onclick=function(){closeDD();closeNav();openSetup(false);};
@@ -10507,6 +10702,7 @@ function renderSide(all){
   if($('bAdmin'))$('bAdmin').onclick=function(){closeDD();closeNav();S.view='admin';window.scrollTo(0,0);render();};
   if($('bGroup'))$('bGroup').onclick=function(){closeDD();closeNav();S.view='group';window.scrollTo(0,0);render();};
   if($('bBug'))$('bBug').onclick=function(){closeDD();closeNav();bugArm();};
+  if($('bRestore'))$('bRestore').onclick=function(){closeDD();closeNav();openRestore();};
   $('cdBox').onclick=function(){closeNav();openSetup(false);};
 }
 
@@ -20968,6 +21164,39 @@ function openShare(){
 }
 
 /* ---------- data sheet ---------- */
+/* build 209: put the account's data back from a snapshot (see IBSAFE) */
+async function openRestore(){
+  $('modal').innerHTML='<div class="scrim" id="scrimRs"><div class="sheet" role="dialog" aria-modal="true" aria-label="Restore your data">'
+    +'<div class="sheet-h"><div><h3>Restore your data</h3><p>IB Labs saves a copy of everything each time an update arrives. It keeps the last three.</p></div>'
+    +closeX('bCloseRs')+'</div>'
+    +'<div class="infobox" style="margin-top:12px">Restoring puts back everything in that copy. Anything you logged since is kept, and your data right now is saved first, so you can undo it.</div>'
+    +'<div id="rsList" class="rows" style="margin-top:14px"><div class="empty">Looking for copies…</div></div></div></div>';
+  scrimClose('scrimRs');$('bCloseRs').onclick=closeSheet;
+  var box=$('rsList'),l=null;
+  try{l=await IBSAFE.list();}catch(e){}
+  if(!$('rsList'))return;
+  if(!l||!l.length){box.innerHTML='<div class="empty">'+(l?'No copies yet. The first one is made when the next update arrives.':'Your account store is not available here.')+'</div>';return;}
+  box.innerHTML=l.map(function(e){
+    return '<div class="rq"><span class="rq-t"><b>'+esc(IBSAFE.when(e.at))+'</b>'
+      +'<span class="rq-m">'+esc(IBSAFE.label(e)+' · '+IBSAFE.what(e))+'</span></span>'
+      +'<span class="rq-a"><button class="btn btn-sm" data-rs="'+esc(e.id)+'">Restore</button></span></div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('[data-rs]'),function(b){
+    b.onclick=async function(){
+      if(b.getAttribute('data-sure')!=='1'){b.setAttribute('data-sure','1');b.textContent='Tap again to restore';b.classList.add('btn-p');return;}
+      Array.prototype.forEach.call(box.querySelectorAll('[data-rs]'),function(x){x.disabled=true;});
+      b.textContent='Restoring…';
+      try{
+        await IBSAFE.restore(b.getAttribute('data-rs'));
+        box.innerHTML='<div class="empty">Restored. Reloading…</div>';
+        setTimeout(function(){location.reload();},700);
+      }catch(x){
+        box.insertAdjacentHTML('afterbegin','<div class="infobox c">That did not work: '+esc((x&&x.message)||String(x))+'. Nothing was changed.</div>');
+        Array.prototype.forEach.call(box.querySelectorAll('[data-rs]'),function(y){y.disabled=false;y.removeAttribute('data-sure');y.textContent='Restore';y.classList.remove('btn-p');});
+      }
+    };
+  });
+}
 function openData(){
   $('modal').innerHTML='<div class="scrim" id="scrim3"><div class="sheet" role="dialog" aria-modal="true" aria-label="Data">'
     +'<div class="sheet-h"><div><h3>Your data</h3><p>'+S.attempts.length+' attempts · '
@@ -23966,7 +24195,8 @@ async function cfgPull(){
   }catch(e){}
 }
 setInterval(function(){if(!document.hidden)cfgPull();},30000);
-boot();
+window.__ibMain=true;
+boot().catch(function(e){if(window.IBSAFE)IBSAFE.safe(e);else throw e;});
 </script>
 
 </body></html>
